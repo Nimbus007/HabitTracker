@@ -27,12 +27,12 @@ HT.config = {
   // Firebase (optional). Leave these empty to keep everything on this device.
   // Paste the values from: Firebase console > Project settings > Your apps > Web app.
   firebase: {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: ''
+     apiKey: "AIzaSyCu7VnUQWrKPvJ4AAgli5FCt_U5YsVUjGo",
+  authDomain: "habittracker-dd20e.firebaseapp.com",
+  projectId: "habittracker-dd20e",
+  storageBucket: "habittracker-dd20e.firebasestorage.app",
+  messagingSenderId: "907956631750",
+  appId: "1:907956631750:web:4444a706f0adb66f01ffc7"
   }
 };
 
