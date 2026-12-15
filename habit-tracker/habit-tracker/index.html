@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Habit Tracker 2027</title>
+  <meta name="description" content="A daily habit, mood and motivation tracker for 2027.">
+  <meta name="theme-color" content="#0B102A">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23785FFA'/%3E%3Cpath d='M9 16.5l5 5 9-10' fill='none' stroke='%230B102A' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    /* Apply the saved theme before first paint to avoid a flash. */
+    try { var t = localStorage.getItem('ht:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#view">Skip to content</a>
+
+  <header class="top">
+    <a class="brand" href="#/dashboard" aria-label="Go to dashboard">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      <span id="brandTitle">Habit Tracker 2027</span>
+    </a>
+    <div class="top-actions">
+      <button id="syncChip" class="chip" type="button" data-act="sync"></button>
+      <button id="themeBtn" class="icon-btn" type="button"></button>
+      <button class="icon-btn" type="button" data-act="menu" aria-label="Backup and more">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="demoBanner" class="demo" hidden>You are viewing sample data. Nothing here is saved. <a href="./">Open my tracker</a></div>
+
+  <nav class="tabs" aria-label="Pages and months"><div class="tabs-in" id="tabs"></div></nav>
+
+  <main id="view" tabindex="-1"></main>
+
+  <footer class="foot">Keep showing up. Track honestly. Let quiet progress compound.</footer>
+
+  <dialog id="dlg" aria-live="polite"></dialog>
+  <input type="file" id="file" accept="application/json,.json" hidden>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
