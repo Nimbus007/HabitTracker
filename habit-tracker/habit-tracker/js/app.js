@@ -22,6 +22,7 @@
   };
 
   var route = 'dashboard', user = null, syncState = 'local', firstSnap = true;
+  var dirty = false, pointerDown = false; /* protein edits redraw once you finish typing */
 
   /* ================= tabs ================= */
   function renderTabs() {
@@ -70,14 +71,27 @@
       h += '<div class="pills">';
       habits.forEach(function (hh, i) {
         var on = S.isChecked(key, hh.id, d);
+        if (hh.kind === 'protein') {
+          h += '<div class="pill auto c' + (i % 5) + (on ? ' on' : '') + '" title="Ticks itself when your protein reaches the goal">' +
+            '<span class="pname">' + esc(hh.name) + '</span><span class="box">' + (on ? I.check : '') + '</span></div>';
+          return;
+        }
         h += '<button type="button" class="pill c' + (i % 5) + (on ? ' on' : '') + '" data-act="tick" data-key="' + key + '" data-h="' + hh.id + '" data-d="' + d + '" aria-pressed="' + on + '">' +
           '<span class="pname">' + esc(hh.name) + '</span><span class="box">' + (on ? I.check : '') + '</span></button>';
       });
       h += '</div>';
     }
     h += '<div class="mind"><div><span class="lbl">Mood</span>' + scale('mood', key, d, mood) + '</div>' +
-      '<div><span class="lbl">Motivation</span>' + scale('motivation', key, d, mot) + '</div></div></section>';
+      '<div><span class="lbl">Motivation</span>' + scale('motivation', key, d, mot) + '</div></div>' + proteinQuick(key, d) + '</section>';
     return h;
+  }
+
+  function proteinQuick(key, d) {
+    var goal = S.proteinGoalOf(key), v = S.getProtein(key, d), p = Math.min(1, v / goal);
+    return '<div class="pquick"><label class="lbl" for="pq">Protein today</label><div class="pq-row">' +
+      '<input id="pq" class="pinput wide' + (v >= goal ? ' hit' : '') + '" type="number" inputmode="numeric" min="0" max="999" step="1" value="' + (v || '') + '" placeholder="0" ' +
+      'data-act="protein" data-key="' + key + '" data-d="' + d + '" aria-label="Protein eaten today, in grams">' +
+      '<span class="pq-goal">of ' + goal + ' g</span><div class="bar pq-bar"><i style="width:' + Math.round(p * 100) + '%"></i></div></div></div>';
   }
 
   function yearCard(o) {
@@ -153,6 +167,42 @@
       (x.future ? ' disabled' : '') + ' aria-label="' + name + ' on ' + fmtDay(x.ds, { month: 'long', day: 'numeric' }) + '">' + o + '</select>';
   }
 
+  function proteinChart(st) {
+    var P = st.protein, top = Math.max.apply(null, [P.goal].concat(st.days.map(function (x) { return x.prot; })));
+    top = Math.ceil(top * 1.15 / 10) * 10;
+    var v = st.days.map(function (x) { return x.future || !x.prot ? null : x.prot; });
+    return CH.chart({
+      id: 'pr', label: 'Protein eaten each day compared with the goal of ' + P.goal + ' grams', labels: st.days.map(function (x) { return String(x.d); }),
+      max: top, ticks: [0, P.goal, top], suffix: 'g',
+      series: [
+        { name: 'Below goal', type: 'bar', color: 'var(--c1)', values: v.map(function (n) { return n != null && n < P.goal ? n : null; }) },
+        { name: 'Goal hit', type: 'bar', color: 'var(--c4)', values: v.map(function (n) { return n != null && n >= P.goal ? n : null; }) },
+        { name: 'Goal', type: 'line', color: 'var(--c3)', dash: true, dots: false, values: st.days.map(function () { return P.goal; }) }
+      ]
+    });
+  }
+
+  function gymOf(st) { return st.perHabit.filter(function (p) { return p.kind === 'gym'; })[0]; }
+  function calSummary(st) {
+    var g = gymOf(st);
+    return '<span class="muted small">' + g.done + (g.done === 1 ? ' workout' : ' workouts') + (g.streak > 1 ? ' · 🔥 ' + g.streak + ' in a row' : '') + '</span>';
+  }
+  function calendarHTML(key, st) {
+    var mi = st.mi, g = gymOf(st), lead = new Date(mi.y, mi.m, 1).getDay(), by = {};
+    st.days.forEach(function (x) { by[x.d] = x; });
+    var h = '<div class="cal" role="group" aria-label="Workout calendar for ' + mi.name + '">';
+    S.DOW.forEach(function (n) { h += '<span class="cal-dow">' + n + '</span>'; });
+    for (var i = 0; i < lead; i++) h += '<i class="cal-pad"></i>';
+    for (var d = 1; d <= mi.dim; d++) {
+      var x = by[d];
+      if (!x) { h += '<span class="cal-day out">' + d + '</span>'; continue; }
+      var on = S.isChecked(key, g.id, d);
+      h += '<button type="button" class="cal-day c' + g.ci + (on ? ' on' : '') + (x.isToday ? ' now' : '') + '" data-act="tick" data-key="' + key + '" data-h="' + g.id + '" data-d="' + d +
+        '" aria-pressed="' + on + '"' + (x.future ? ' disabled' : '') + ' aria-label="Workout on ' + fmtDay(x.ds, { month: 'long', day: 'numeric' }) + '">' + d + '</button>';
+    }
+    return h + '</div><p class="note left">Tap each day you trained. It also ticks “' + esc(g.name) + '” in your habits.</p>';
+  }
+
   function monthHTML(key) {
     var st = S.monthStats(key, { streaks: true }), mi = st.mi;
     var wkCls = function (x) { return (x.d > 1 && (x.d - 1) % 7 === 0 ? ' ws' : '') + (x.isToday ? ' today' : '') + (x.dow === 0 || x.dow === 6 ? ' we' : ''); };
@@ -179,11 +229,17 @@
     st.perHabit.forEach(function (ph) {
       body += '<tr><th class="name" scope="row"><div class="hn"><span class="dot c' + ph.ci + '"></span>' +
         '<input class="habit-name" value="' + esc(ph.name) + '" maxlength="40" data-act="rename" data-key="' + key + '" data-h="' + ph.id + '" aria-label="Habit name">' +
-        '<button type="button" class="del" data-act="del" data-key="' + key + '" data-h="' + ph.id + '" aria-label="Delete ' + esc(ph.name) + '">' + I.trash + '</button></div>' +
+        (ph.kind === 'protein' ? '<span class="tag" title="Ticks itself when your logged protein reaches the goal">auto</span>' : '') +
+        (ph.kind ? '' : '<button type="button" class="del" data-act="del" data-key="' + key + '" data-h="' + ph.id + '" aria-label="Delete ' + esc(ph.name) + '">' + I.trash + '</button>') + '</div>' +
         '<div class="hs c' + ph.ci + '"><div class="bar"><i style="width:' + Math.round(ph.pct * 100) + '%"></i></div>' +
         '<span>' + ph.done + '/' + ph.total + '</span>' + (ph.streak > 1 ? '<span class="streak" title="Days in a row">🔥 ' + ph.streak + '</span>' : '') + '</div></th>';
       st.days.forEach(function (x) {
         var on = S.isChecked(key, ph.id, x.d);
+        if (ph.kind === 'protein') {
+          body += '<td class="d' + wkCls(x) + '"><span class="cell auto c' + ph.ci + (on ? ' on' : '') + (x.future ? ' fut' : '') + '" role="img" aria-label="' +
+            esc(ph.name) + ', ' + fmtDay(x.ds, { month: 'long', day: 'numeric' }) + (on ? ', goal reached' : ', goal not reached') + '">' + I.check + '</span></td>';
+          return;
+        }
         body += '<td class="d' + wkCls(x) + '"><button type="button" class="cell c' + ph.ci + (on ? ' on' : '') + '" data-act="tick" data-key="' + key + '" data-h="' + ph.id + '" data-d="' + x.d + '" aria-pressed="' + on + '"' +
           (x.future ? ' disabled' : '') + ' aria-label="' + esc(ph.name) + ', ' + fmtDay(x.ds, { month: 'long', day: 'numeric' }) + '">' + I.check + '</button></td>';
       });
@@ -228,12 +284,36 @@
     });
 
     /* weekly table */
-    var wk = '<table class="wtable"><thead><tr><th scope="col">Week</th><th scope="col">Mood</th><th scope="col">Motivation</th><th scope="col">Mindset score</th></tr></thead><tbody>';
+    var wk = '<table class="wtable"><thead><tr><th scope="col">Week</th><th scope="col">Mood</th><th scope="col">Motivation</th><th scope="col">Mindset score</th><th scope="col">Protein avg</th><th scope="col">Gym days</th></tr></thead><tbody>';
     st.weeks.forEach(function (g) {
       wk += '<tr><th scope="row">Week ' + g.n + '<small>' + mi.short + ' ' + g.from + (g.to > g.from ? ' to ' + g.to : '') + '</small></th><td>' + num1(g.mood) + '</td><td>' + num1(g.mot) + '</td>' +
-        '<td><div class="wbar"><div class="bar pink"><i style="width:' + Math.round((g.score || 0) * 100) + '%"></i></div><span>' + pct(g.score) + '</span></div></td></tr>';
+        '<td><div class="wbar"><div class="bar pink"><i style="width:' + Math.round((g.score || 0) * 100) + '%"></i></div><span>' + pct(g.score) + '</span></div></td>' +
+        '<td>' + (g.prot == null ? '–' : Math.round(g.prot) + ' g') + '</td><td>' + (g.tracked ? g.gym + ' of ' + g.tracked : '–') + '</td></tr>';
     });
     wk += '</tbody></table>';
+    wk = '<div class="scroll">' + wk + '</div>';
+
+    /* protein log */
+    var P = st.protein;
+    function grams(v) { return v == null ? '–' : Math.round(v) + ' g'; }
+    var prow = '<tr><th class="name" scope="row"><div class="mrow-l"><span class="dot c1"></span><b>Protein</b><span class="muted">avg ' + grams(P.avg) + '</span></div></th>';
+    st.days.forEach(function (x) {
+      prow += '<td class="d' + wkCls(x) + '"><input class="pinput' + (x.prot && x.prot >= P.goal ? ' hit' : '') + '" type="number" inputmode="numeric" min="0" max="999" step="1" value="' + (x.prot || '') +
+        '" placeholder="–" data-act="protein" data-key="' + key + '" data-d="' + x.d + '"' + (x.future ? ' disabled' : '') + ' aria-label="Protein in grams on ' + fmtDay(x.ds, { month: 'long', day: 'numeric' }) + '"></td>';
+    });
+    prow += '</tr><tr class="frow n"><th class="name" scope="row">% of goal</th>';
+    st.days.forEach(function (x) { prow += '<td class="d' + wkCls(x) + '">' + (x.prot ? Math.round(x.prot / P.goal * 100) : '') + '</td>'; });
+    prow += '</tr>';
+    var proteinCard = '<section class="card gridcard"><div class="card-head"><h2>Protein</h2><div class="phead"><span class="muted small">' +
+      (P.logged ? 'Goal hit on ' + P.hit + ' of ' + P.logged + ' logged days' : 'Type grams for each day') + '</span>' +
+      '<label class="goal">Daily goal<input class="gin" type="number" inputmode="numeric" min="1" max="999" step="1" value="' + P.goal + '" data-act="pgoal" data-key="' + key +
+      '" aria-label="Daily protein goal in grams for ' + mi.name + '"><span>g</span></label></div></div>' +
+      '<div class="scroll" data-sync><table class="grid">' + thead('Protein intake') + '<tbody>' + prow + '</tbody></table></div>' +
+      '<p class="note left">The Protein goal habit ticks itself on days you reach the goal. Set a different goal any month; later months start from it.</p></section>';
+
+    var protRow = '<div class="two"><section class="card"><div class="card-head"><h2>Protein intake</h2><div class="legend2"><span><i style="background:var(--c1)"></i>Below goal</span>' +
+      '<span><i style="background:var(--c4)"></i>Goal hit</span><span><i class="goalkey"></i>Goal ' + P.goal + ' g</span></div></div>' + proteinChart(st) + '</section>' +
+      '<section class="card"><div class="card-head"><h2>Workout calendar</h2>' + calSummary(st) + '</div>' + calendarHTML(key, st) + '</section></div>';
 
     var empty = st.habits === 0 ? '<p class="empty">No habits yet. Add your first one below.</p>' : '';
     var first = st.mi.first > 1 ? ' from ' + mi.short + ' ' + st.mi.first : '';
@@ -245,10 +325,10 @@
       '<section class="card gridcard"><div class="card-head"><h2>Habits</h2></div>' + empty +
       '<div class="scroll" data-sync>' + habitsTable + '</div>' +
       '<form class="add" data-key="' + key + '"><input name="n" maxlength="40" autocomplete="off" placeholder="Add a habit, for example Read 20 pages 📚" aria-label="New habit name"><button type="submit" class="btn">Add habit</button></form></section>' +
-      '<section class="card gridcard"><div class="card-head"><h2>Mood and motivation</h2><span class="muted small">Rate each day from 1 to 10</span></div><div class="scroll" data-sync>' + mentalTable + '</div></section>' +
+      '<section class="card gridcard"><div class="card-head"><h2>Mood and motivation</h2><span class="muted small">Rate each day from 1 to 10</span></div><div class="scroll" data-sync>' + mentalTable + '</div></section>' + proteinCard +
       '<div class="two"><section class="card"><div class="card-head"><h2>Daily progress</h2></div>' + c1 + '</section>' +
-      '<section class="card"><div class="card-head"><h2>Mood and motivation</h2><div class="legend2"><span><i style="background:var(--c3)"></i>Mood</span><span><i style="background:var(--c2)"></i>Motivation</span></div></div>' + c2 + '</section></div>' +
-      '<section class="card"><div class="card-head"><h2>Weekly analysis</h2><span class="muted small">Mindset score is mood plus motivation as a share of 20</span></div>' + wk + '</section>';
+      '<section class="card"><div class="card-head"><h2>Mood and motivation</h2><div class="legend2"><span><i style="background:var(--c3)"></i>Mood</span><span><i style="background:var(--c2)"></i>Motivation</span></div></div>' + c2 + '</section></div>' + protRow +
+      '<section class="card"><div class="card-head"><h2>Weekly analysis</h2><span class="muted small">Mindset score is mood plus motivation as a share of 20. Protein is your average on logged days.</span></div>' + wk + '</section>';
   }
 
   /* ================= guide ================= */
@@ -258,15 +338,17 @@
       ['List your habits', 'Type a habit and press Add habit. Rename one by clicking its name, or remove it with the bin. A new month starts with last month’s list.'],
       ['Tick them off each day', 'Tap a square. Today’s column is highlighted and future days stay locked. The bar under each habit name shows how consistent you have been, with a flame once you reach a streak.'],
       ['Log mood and motivation', 'Rate both from 1 to 10 under Mood and motivation. The charts below show how your mindset moves through the month and week by week.'],
+      ['Log protein and workouts', 'Type your grams for each day under Protein and set the month’s goal. The Protein goal habit ticks itself when you reach it. On the Workout calendar, tap the days you trained and your gym habit is ticked for you.'],
       ['Check the dashboard', 'The heatmap shows every day of the year. Click any day to jump to its month.']
     ];
-    var h = '<div class="page-head"><h1>Guide</h1><p class="sub">Five steps, then keep showing up.</p></div><ol class="steps">';
+    var h = '<div class="page-head"><h1>Guide</h1><p class="sub">Six steps, then keep showing up.</p></div><ol class="steps">';
     steps.forEach(function (s, i) { h += '<li><span class="sn">' + (i + 1) + '</span><div><h3>' + s[0] + '</h3><p>' + s[1] + '</p></div></li>'; });
     return h + '</ol><section class="card"><h2>How the scores work</h2><p class="muted">Habit progress is ticks completed divided by habits times days so far. Mindset score is the average of mood and motivation for the days you logged, out of 10. Track honestly, and let quiet progress compound over time.</p></section>';
   }
 
   /* ================= render + routing ================= */
   function render(keep) {
+    dirty = false;
     var view = $('#view'), y = window.scrollY, sl = $$('.scroll', view).map(function (e) { return e.scrollLeft; });
     renderTabs();
     view.innerHTML = route === 'dashboard' ? dashboardHTML() : route === 'guide' ? guideHTML() : monthHTML(route);
@@ -346,6 +428,8 @@
   document.addEventListener('change', function (e) {
     var t = e.target, a = t.dataset && t.dataset.act;
     if (a === 'score') { S.setScore(t.dataset.key, t.dataset.kind, Number(t.dataset.d), Number(t.value)); render(true); }
+    else if (a === 'protein') { S.setProtein(t.dataset.key, Number(t.dataset.d), t.value); dirty = true; }
+    else if (a === 'pgoal') { if (!S.setProteinGoal(t.dataset.key, t.value)) toast('Pick a goal between 1 and 999 g'); dirty = true; }
     else if (a === 'rename') {
       var v = t.value.trim();
       if (v) S.renameHabit(t.dataset.key, t.dataset.h, v);
@@ -355,7 +439,20 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('habit-name')) e.target.blur();
+    if (e.key === 'Enter' && e.target.classList && (e.target.classList.contains('habit-name') || e.target.classList.contains('pinput') || e.target.classList.contains('gin'))) e.target.blur();
+  });
+
+  /* Protein numbers redraw the page once typing is finished (not on every Tab),
+     and never in the middle of a tap so the tap is not lost. */
+  function flush() { if (dirty) render(true); }
+  document.addEventListener('pointerdown', function () { pointerDown = true; }, true);
+  document.addEventListener('pointerup', function () { pointerDown = false; setTimeout(flush, 0); }, true);
+  document.addEventListener('pointercancel', function () { pointerDown = false; setTimeout(flush, 0); }, true);
+  document.addEventListener('focusout', function (e) {
+    if (!dirty || pointerDown) return;
+    var r = e.relatedTarget;
+    if (r && r.dataset && r.dataset.act === 'protein') return;
+    setTimeout(flush, 0);
   });
 
   document.addEventListener('submit', function (e) {

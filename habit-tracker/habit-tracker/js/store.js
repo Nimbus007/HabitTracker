@@ -43,13 +43,17 @@
   /* ---------- state + persistence ---------- */
   var state = { months: {} }, storeKey = 'ht:v1:local';
 
-  function emptyMonth() { return { checks: {}, mood: {}, motivation: {} }; }
+  function emptyMonth() { return { checks: {}, mood: {}, motivation: {}, protein: {} }; }
 
   function normalize(data) {
     var m = emptyMonth();
     if (Array.isArray(data.habits)) {
       m.habits = data.habits.filter(function (h) { return h && h.id; })
-        .map(function (h) { return { id: String(h.id), name: String(h.name || '') }; });
+        .map(function (h) {
+          var c = { id: String(h.id), name: String(h.name || '') };
+          if (h.kind === 'gym' || h.kind === 'protein') c.kind = h.kind;
+          return c;
+        });
     }
     Object.keys(data.checks || {}).forEach(function (id) {
       m.checks[id] = (data.checks[id] || []).map(Number).filter(function (n) { return n >= 1 && n <= 31; });
@@ -59,6 +63,10 @@
         var v = Number(data[k][d]); if (v >= 1 && v <= 10) m[k][d] = v;
       });
     });
+    Object.keys(data.protein || {}).forEach(function (d) {
+      var v = Math.round(Number(data.protein[d])); if (v >= 1 && v <= 999) m.protein[d] = v;
+    });
+    var pg = Math.round(Number(data.proteinGoal)); if (pg >= 1 && pg <= 999) m.proteinGoal = pg;
     m.updated = Number(data.updated) || 0;
     return m;
   }
@@ -104,25 +112,55 @@
     var i = months.findIndex(function (m) { return m.key === key; });
     return i > 0 ? months[i - 1].key : null;
   }
-  function habitsOf(key) {
+  /* Two habits are linked to features: 'gym' (the workout calendar ticks it) and
+     'protein' (it ticks itself when logged protein reaches the goal). Every month
+     always has both; a month that does not store them yet gets them added. */
+  var GYM_RE = /gym|workout/i;
+  function findKind(list, kind) {
+    for (var i = 0; i < list.length; i++) if (list[i].kind === kind) return list[i];
+    return null;
+  }
+  function resolve(list) {
+    var out = list.map(function (h) { var c = { id: h.id, name: h.name }; if (h.kind) c.kind = h.kind; return c; });
+    if (!findKind(out, 'gym')) {
+      var g = out.filter(function (h) { return !h.kind && GYM_RE.test(h.name); })[0];
+      if (g) g.kind = 'gym'; else out.push({ id: 'gym', name: 'Gym or movement 🏋️', kind: 'gym' });
+    }
+    if (!findKind(out, 'protein')) out.push({ id: 'protein', name: 'Protein goal 🥩', kind: 'protein' });
+    return out;
+  }
+  function baseHabits(key) {
     var m = state.months[key];
     if (m && m.habits) return m.habits;
     var p = prevKey(key);
     if (p) return habitsOf(p);
     return CFG.defaultHabits.map(function (n, i) { return { id: 'h' + (i + 1), name: n }; });
   }
+  function habitsOf(key) { return resolve(baseHabits(key)); }
   function touch(key) {
     var m = state.months[key];
     if (!m) m = state.months[key] = emptyMonth();
-    if (!m.habits) m.habits = habitsOf(key).map(function (h) { return { id: h.id, name: h.name }; });
+    if (!m.protein) m.protein = {};
+    m.habits = resolve(m.habits || baseHabits(key));
     m.updated = Date.now();
     return m;
+  }
+
+  function proteinGoalOf(key) {
+    var m = state.months[key];
+    if (m && m.proteinGoal) return m.proteinGoal;
+    var p = prevKey(key);
+    if (p) return proteinGoalOf(p);
+    var g = Math.round(Number(CFG.proteinGoal));
+    return g >= 1 ? g : 120;
   }
 
   /* ---------- mutations ---------- */
   function has(m, id, d) { var a = m.checks[id]; return !!a && a.indexOf(d) >= 0; }
   function isChecked(key, id, d) { var m = state.months[key]; return !!m && has(m, id, d); }
   function toggle(key, id, d) {
+    var hh = habitsOf(key).filter(function (h) { return h.id === id; })[0];
+    if (hh && hh.kind === 'protein') return; /* ticks itself from the protein log */
     var m = touch(key), a = m.checks[id] || (m.checks[id] = []), i = a.indexOf(d);
     if (i >= 0) a.splice(i, 1); else a.push(d);
     commit(key);
@@ -144,10 +182,38 @@
     commit(key);
   }
   function removeHabit(key, id) {
+    var hh = habitsOf(key).filter(function (h) { return h.id === id; })[0];
+    if (hh && hh.kind) return; /* linked habits stay */
     var m = touch(key);
     m.habits = m.habits.filter(function (h) { return h.id !== id; });
     delete m.checks[id];
     commit(key);
+  }
+
+  /* ---------- protein ---------- */
+  function getProtein(key, d) { var m = state.months[key]; return (m && m.protein && m.protein[d]) || 0; }
+  function syncProtein(m, d) {
+    var h = findKind(m.habits, 'protein'); if (!h) return;
+    var a = m.checks[h.id] || (m.checks[h.id] = []), i = a.indexOf(d), v = m.protein[d] || 0;
+    var hit = v > 0 && v >= m.proteinGoal;
+    if (hit && i < 0) a.push(d); else if (!hit && i >= 0) a.splice(i, 1);
+  }
+  function setProtein(key, d, v) {
+    var m = touch(key);
+    v = Math.round(Number(v)); if (!(v > 0)) v = 0; if (v > 999) v = 999;
+    if (!m.proteinGoal) m.proteinGoal = proteinGoalOf(key);
+    if (v) m.protein[d] = v; else delete m.protein[d];
+    syncProtein(m, d);
+    commit(key);
+  }
+  function setProteinGoal(key, g) {
+    g = Math.round(Number(g));
+    if (!(g >= 1 && g <= 999)) return false;
+    var m = touch(key);
+    m.proteinGoal = g;
+    for (var d = 1; d <= 31; d++) syncProtein(m, d);
+    commit(key);
+    return true;
   }
 
   /* ---------- maths ---------- */
@@ -184,7 +250,8 @@
         future: ds > t, isToday: ds === t,
         done: done, left: habits.length - done,
         pct: habits.length ? done / habits.length : 0,
-        mood: mood, mot: mot, score: dayScore(mood, mot)
+        mood: mood, mot: mot, score: dayScore(mood, mot),
+        prot: (m.protein && m.protein[d]) || 0
       };
     });
     var tracked = days.filter(function (x) { return !x.future; });
@@ -195,11 +262,18 @@
       var done = 0;
       tracked.forEach(function (x) { if (has(m, h.id, x.d)) done++; });
       return {
-        id: h.id, name: h.name, ci: i % PALETTE, done: done, total: tracked.length,
+        id: h.id, name: h.name, kind: h.kind || '', ci: i % PALETTE, done: done, total: tracked.length,
         pct: tracked.length ? done / tracked.length : 0,
         streak: opts.streaks ? streak(h.id) : 0
       };
     });
+
+    var goal = proteinGoalOf(key), logged = tracked.filter(function (x) { return x.prot > 0; });
+    var protein = {
+      goal: goal, logged: logged.length,
+      avg: avg(logged.map(function (x) { return x.prot; })),
+      hit: logged.filter(function (x) { return x.prot >= goal; }).length
+    };
 
     var weeks = [];
     days.forEach(function (x) {
@@ -207,12 +281,15 @@
       if (!g || g.w !== w) { g = { n: w + 1, w: w, days: [] }; weeks.push(g); }
       g.days.push(x);
     });
+    var gymH = findKind(habits, 'gym');
     weeks.forEach(function (g) {
       var tr = g.days.filter(function (x) { return !x.future; });
       g.tracked = tr.length;
       g.mood = avg(tr.filter(function (x) { return x.mood; }).map(function (x) { return x.mood; }));
       g.mot = avg(tr.filter(function (x) { return x.mot; }).map(function (x) { return x.mot; }));
       g.score = avg(tr.filter(function (x) { return x.score != null; }).map(function (x) { return x.score; }));
+      g.prot = avg(tr.filter(function (x) { return x.prot > 0; }).map(function (x) { return x.prot; }));
+      g.gym = gymH ? tr.filter(function (x) { return has(m, gymH.id, x.d); }).length : 0;
       g.from = g.days[0].d; g.to = g.days[g.days.length - 1].d;
     });
 
@@ -223,7 +300,7 @@
       mindset: avg(scored),
       avgMood: avg(tracked.filter(function (x) { return x.mood; }).map(function (x) { return x.mood; })),
       avgMot: avg(tracked.filter(function (x) { return x.mot; }).map(function (x) { return x.mot; })),
-      days: days, perHabit: perHabit, weeks: weeks
+      days: days, perHabit: perHabit, weeks: weeks, protein: protein
     };
   }
 
@@ -273,15 +350,17 @@
     var probs = [.45, .55, .8, .95, .6, .8, .55, .4, .5, .4], mood = 7, mot = 7;
     months.forEach(function (mi, mIdx) {
       var m = state.months[mi.key] = {
-        habits: base.map(function (h) { return { id: h.id, name: h.name }; }),
-        checks: {}, mood: {}, motivation: {}, updated: 1
+        habits: base.map(function (h) { var c = { id: h.id, name: h.name }; if (h.kind) c.kind = h.kind; return c; }),
+        checks: {}, mood: {}, motivation: {}, protein: {}, proteinGoal: 140, updated: 1
       };
       activeDays(mi).forEach(function (d) {
         if (ymd(mi.y, mi.m, d) > t) return;
         m.habits.forEach(function (h, i) {
+          if (h.kind === 'protein') return;
           var p = Math.min(.97, probs[i % probs.length] + mIdx * .012);
           if (rnd() < p) (m.checks[h.id] = m.checks[h.id] || []).push(d);
         });
+        if (rnd() < .88) { m.protein[d] = Math.round(100 + rnd() * 65); syncProtein(m, d); }
         mood = Math.max(2, Math.min(10, mood + Math.round((7.5 - mood) * .3 + (rnd() - .5) * 4)));
         mot = Math.max(3, Math.min(10, mot + Math.round((7.5 - mot) * .3 + (rnd() - .5) * 3)));
         m.mood[d] = mood; m.motivation[d] = mot;
@@ -297,6 +376,7 @@
     raw: function (k) { return state.months[k]; },
     hasData: function () { return Object.keys(state.months).length > 0; },
     habitsOf: habitsOf, isChecked: isChecked, getScore: getScore,
+    getProtein: getProtein, setProtein: setProtein, setProteinGoal: setProteinGoal, proteinGoalOf: proteinGoalOf,
     toggle: toggle, setScore: setScore, addHabit: addHabit, renameHabit: renameHabit, removeHabit: removeHabit,
     monthStats: monthStats, overall: overall,
     exportData: exportData, importData: importData, seedDemo: seedDemo

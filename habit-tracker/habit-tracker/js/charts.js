@@ -14,7 +14,7 @@
     return out;
   }
 
-  /* opts: id, label, labels[], series[{name,color,values[],type:'area'|'line'|'bar'}],
+  /* opts: id, label, labels[], series[{name,color,values[],type:'area'|'line'|'bar',dash?,dots?}],
            max, ticks[], suffix, decimals */
   function chart(o) {
     var W = o.w || 720, H = o.h || 250, l = 40, r = 12, t = 14, b = 30;
@@ -60,8 +60,8 @@
         if (se.type === 'area') {
           s += '<path d="' + d + ' L' + x(sg[sg.length - 1][0]).toFixed(1) + ' ' + base + ' L' + x(sg[0][0]).toFixed(1) + ' ' + base + ' Z" fill="url(#' + o.id + k + ')"/>';
         }
-        s += '<path d="' + d + '" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="stroke:' + se.color + '"/>';
-        if (n <= 31) sg.forEach(function (p) {
+        s += '<path d="' + d + '" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"' + (se.dash ? ' stroke-dasharray="6 6"' : '') + ' style="stroke:' + se.color + '"/>';
+        if (n <= 31 && se.dots !== false) sg.forEach(function (p) {
           s += '<circle cx="' + x(p[0]).toFixed(1) + '" cy="' + y(p[1]).toFixed(1) + '" r="3" style="fill:' + se.color + '">' +
             '<title>' + esc(o.labels[p[0]]) + ', ' + esc(se.name) + ': ' + (o.decimals ? p[1].toFixed(o.decimals) : Math.round(p[1])) + suffix + '</title></circle>';
         });
