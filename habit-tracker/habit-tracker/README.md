@@ -79,12 +79,14 @@ The Spark plan includes 50,000 reads and 20,000 writes per day. One person ticki
 - **Dashboard:** check in for today, see the year heatmap, and open any month.
 - **Month tabs:** tap squares to tick habits, rename habits by clicking their name, add or remove habits below the grid. A new month starts with last month's habits.
 - **Mood and motivation:** pick 1 to 10 for each day. Mindset score is the average of the two as a share of 10.
+- **Protein:** type your grams for each day in the Protein card (or in the Today card on the dashboard). Set the daily goal at the top of the card; it is saved per month and the next month starts from it. The **Protein goal** habit ticks itself on days you reach the goal, so it cannot be ticked by hand.
+- **Workout calendar:** tap the days you trained. It ticks the **Gym or movement** habit for you, and ticking that habit in the grid lights up the calendar, so the two always match. Future days are locked.
 - **Progress:** ticks completed divided by habits times days so far. Future days are locked and do not count against you.
 - **Menu (three dots):** download or restore a JSON backup.
 
 ## Customising
 
-- Starter habits, dates and the page title: `js/config.js`.
+- Starter habits, dates and the page title: `js/config.js`. To change the starting protein goal (default 120 g), add `proteinGoal: 140,` next to `title` in `js/config.js`.
 - Colours and fonts: the variables at the top of `css/styles.css`.
 
 ## Data layout
@@ -93,10 +95,14 @@ Each month is one Firestore document at `users/{uid}/months/{yyyy-mm}`:
 
 ```json
 {
-  "habits":     [{ "id": "h1", "name": "Early start 🌅" }],
+  "habits":     [{ "id": "h1", "name": "Early start 🌅" },
+                 { "id": "h2", "name": "Gym or movement 🏋️", "kind": "gym" },
+                 { "id": "protein", "name": "Protein goal 🥩", "kind": "protein" }],
   "checks":     { "h1": [1, 2, 5] },
   "mood":       { "1": 8, "2": 6 },
   "motivation": { "1": 7 },
+  "protein":    { "1": 142, "2": 118 },
+  "proteinGoal": 140,
   "updated":    1767225600000
 }
 ```
