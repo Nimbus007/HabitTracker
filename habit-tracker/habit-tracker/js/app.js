@@ -36,6 +36,7 @@
         (route === mi.key ? ' aria-current="page"' : '') + ' title="' + mi.name + ' ' + mi.y + '">' + label +
         '<i class="tbar"><b style="width:' + Math.round(st.progress * 100) + '%"></b></i></a>';
     });
+    h += '<a class="tab' + (route === 'ranks' ? ' on' : '') + '" href="#/ranks">Ranks</a>';
     h += '<a class="tab' + (route === 'guide' ? ' on' : '') + '" href="#/guide">Guide</a>';
     $('#tabs').innerHTML = h;
   }
@@ -339,9 +340,10 @@
       ['Tick them off each day', 'Tap a square. Today’s column is highlighted and future days stay locked. The bar under each habit name shows how consistent you have been, with a flame once you reach a streak.'],
       ['Log mood and motivation', 'Rate both from 1 to 10 under Mood and motivation. The charts below show how your mindset moves through the month and week by week.'],
       ['Log protein and workouts', 'Type your grams for each day under Protein and set the month’s goal. The Protein goal habit ticks itself when you reach it. On the Workout calendar, tap the days you trained and your gym habit is ticked for you.'],
-      ['Check the dashboard', 'The heatmap shows every day of the year. Click any day to jump to its month.']
+      ['Check the dashboard', 'The heatmap shows every day of the year. Click any day to jump to its month.'],
+      ['Earn XP and climb the ranks', 'Every habit you finish pays XP, shown beside each quest in the side panel (or the bar at the bottom on a phone). Stay consistent to build a streak bonus. Skip too much and you lose XP, so your level and medal can drop. The Ranks tab has the full rules.']
     ];
-    var h = '<div class="page-head"><h1>Guide</h1><p class="sub">Six steps, then keep showing up.</p></div><ol class="steps">';
+    var h = '<div class="page-head"><h1>Guide</h1><p class="sub">Seven steps, then keep showing up.</p></div><ol class="steps">';
     steps.forEach(function (s, i) { h += '<li><span class="sn">' + (i + 1) + '</span><div><h3>' + s[0] + '</h3><p>' + s[1] + '</p></div></li>'; });
     return h + '</ol><section class="card"><h2>How the scores work</h2><p class="muted">Habit progress is ticks completed divided by habits times days so far. Mindset score is the average of mood and motivation for the days you logged, out of 10. Track honestly, and let quiet progress compound over time.</p></section>';
   }
@@ -351,13 +353,14 @@
     dirty = false;
     var view = $('#view'), y = window.scrollY, sl = $$('.scroll', view).map(function (e) { return e.scrollLeft; });
     renderTabs();
-    view.innerHTML = route === 'dashboard' ? dashboardHTML() : route === 'guide' ? guideHTML() : monthHTML(route);
+    view.innerHTML = route === 'dashboard' ? dashboardHTML() : route === 'ranks' ? HT.hud.ranksHTML() : route === 'guide' ? guideHTML() : monthHTML(route);
     if (keep) {
       window.scrollTo(0, y);
       $$('.scroll', view).forEach(function (e, i) { if (sl[i] != null) e.scrollLeft = sl[i]; });
     }
     syncScrollers();
     updateChip();
+    HT.hud.render();
   }
 
   function syncScrollers() {
@@ -385,14 +388,14 @@
 
   function parseRoute() {
     var h = location.hash.replace(/^#\/?/, '');
-    if (h === 'guide' || h === 'dashboard') return h;
+    if (h === 'guide' || h === 'dashboard' || h === 'ranks') return h;
     if (S.byKey[h]) return h;
     return 'dashboard';
   }
   function onRoute() {
     route = parseRoute();
     var t = S.today().slice(0, 7);
-    document.title = (route === 'dashboard' ? 'Dashboard' : route === 'guide' ? 'Guide' : S.byKey[route].name + ' ' + S.byKey[route].y) + ' · ' + CFG.title;
+    document.title = (route === 'dashboard' ? 'Dashboard' : route === 'ranks' ? 'Ranks' : route === 'guide' ? 'Guide' : S.byKey[route].name + ' ' + S.byKey[route].y) + ' · ' + CFG.title;
     render(false);
     window.scrollTo(0, 0);
     focusToday();
@@ -486,6 +489,7 @@
     var t = $('#toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 2800);
   }
+  HT.toast = toast;
   function openDlg(html) { var d = $('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); }
 
   function openMenu() {

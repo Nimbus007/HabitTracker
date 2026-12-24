@@ -24,6 +24,23 @@ HT.config = {
     'Cold shower ❄️'
   ],
 
+  // Level system. Max level is 100. Every number here is safe to tune.
+  xp: {
+    dayXp: 60,          // XP for finishing 100% of today's habits (split evenly across them)
+    perfectBonus: 20,   // extra XP when you finish every habit
+    checkinBonus: 8,    // extra XP for logging both mood and motivation
+    qualify: 0.5,       // a day "counts" (keeps your streak) at this share of habits
+    streakStep: 0.01,   // +1% XP for every day in a row...
+    streakCap: 50,      // ...up to +50% (a 50 day streak)
+    decayBelow: 0.75,   // finished days under this share of habits cost you XP
+    decayMax: 70,       // the XP lost on a 0% day (scales up smoothly from decayBelow)
+    maxXp: 26000,       // total XP needed for level 100
+    curve: 1.8,         // higher = later levels cost more
+    maxBuffer: 500,     // XP you can bank above level 100 as a cushion
+    sound: false,       // 8-bit sound effects (also a toggle in the side panel)
+    medalImageDir: ''   // optional: folder with herald.png, guardian.png ... immortal.png
+  },
+
   // Firebase (optional). Leave these empty to keep everything on this device.
   // Paste the values from: Firebase console > Project settings > Your apps > Web app.
   firebase: {

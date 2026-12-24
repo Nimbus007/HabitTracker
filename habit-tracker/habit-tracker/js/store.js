@@ -52,6 +52,7 @@
         .map(function (h) {
           var c = { id: String(h.id), name: String(h.name || '') };
           if (h.kind === 'gym' || h.kind === 'protein') c.kind = h.kind;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(String(h.added || ''))) c.added = String(h.added);
           return c;
         });
     }
@@ -88,6 +89,7 @@
   }
   function commit(key) {
     save();
+    if (HT.onChange) HT.onChange(key); /* the level system listens here, demo mode included */
     if (HT.onCommit && !HT.demo) HT.onCommit(key, state.months[key]);
   }
 
@@ -121,7 +123,7 @@
     return null;
   }
   function resolve(list) {
-    var out = list.map(function (h) { var c = { id: h.id, name: h.name }; if (h.kind) c.kind = h.kind; return c; });
+    var out = list.map(function (h) { var c = { id: h.id, name: h.name }; if (h.kind) c.kind = h.kind; if (h.added) c.added = h.added; return c; });
     if (!findKind(out, 'gym')) {
       var g = out.filter(function (h) { return !h.kind && GYM_RE.test(h.name); })[0];
       if (g) g.kind = 'gym'; else out.push({ id: 'gym', name: 'Gym or movement 🏋️', kind: 'gym' });
@@ -173,7 +175,11 @@
   }
   function addHabit(key, name) {
     var m = touch(key);
-    m.habits.push({ id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: name });
+    var nh = { id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: name };
+    /* A habit added to the current month only counts for XP from today on, so adding one
+       on the 20th does not retroactively cost you XP for days 1 to 19. */
+    if (key === today().slice(0, 7)) nh.added = today();
+    m.habits.push(nh);
     commit(key);
   }
   function renameHabit(key, id, name) {
