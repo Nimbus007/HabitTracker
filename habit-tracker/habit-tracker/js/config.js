@@ -37,6 +37,7 @@ HT.config = {
     maxXp: 26000,       // total XP needed for level 100
     curve: 1.8,         // higher = later levels cost more
     maxBuffer: 500,     // XP you can bank above level 100 as a cushion
+    questDayCap: 20,    // most XP quests can pay you in one day (achievements are not capped)
     sound: false,       // 8-bit sound effects (also a toggle in the side panel)
     medalImageDir: ''   // optional: folder with herald.png, guardian.png ... immortal.png
   },

@@ -9,7 +9,7 @@
   var HT = window.HT, S = HT.store, CFG = HT.config;
 
   var D = { dayXp: 60, perfectBonus: 20, checkinBonus: 8, qualify: 0.5, streakStep: 0.01, streakCap: 50,
-            decayBelow: 0.75, decayMax: 70, maxXp: 26000, curve: 1.8, maxBuffer: 500 };
+            decayBelow: 0.75, decayMax: 70, maxXp: 26000, curve: 1.8, maxBuffer: 500, questDayCap: 20 };
   var C = {}, MAXL = 100;
   Object.keys(D).forEach(function (k) { C[k] = D[k]; });
   Object.keys(CFG.xp || {}).forEach(function (k) { if (k in D && typeof CFG.xp[k] === 'number' && isFinite(CFG.xp[k])) C[k] = CFG.xp[k]; });
@@ -36,6 +36,13 @@
     return { pct: pct, q: q, streak: streak, mult: mult, base: base, perfect: perfect, checkin: checkin, gain: gain, penalty: penalty, net: gain - penalty };
   }
 
+  /* Monday of the week a date falls in (weeks run Monday to Sunday). */
+  function weekKey(ds) {
+    var d = S.parse(ds), dow = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - dow);
+    return S.ymd(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
   /* Replay every day from the start date to today. */
   function compute() {
     var t = S.today(), last = t > CFG.endDate ? CFG.endDate : t;
@@ -43,6 +50,8 @@
     if (last < CFG.startDate) return finish(res, null);
 
     var total = 0, streak = 0, todayInfo = null;
+    /* Bonus XP from achievements and quests (see ach.js), keyed by the date it was earned. */
+    var bonus = HT.awards ? HT.awards.byDate() : {}, achBonus = HT.awards ? HT.awards.byDate('ach') : {}, usedBonus = {};
     S.months.forEach(function (mi) {
       if (mi.key > last.slice(0, 7)) return;
       var habits = S.habitsOf(mi.key), m = S.raw(mi.key) || { checks: {}, mood: {}, motivation: {} };
@@ -54,17 +63,20 @@
         var done = active.filter(function (h) { var a = m.checks && m.checks[h.id]; return !!a && a.indexOf(d) >= 0; }).length;
         var logged = !!((m.mood && m.mood[d]) && (m.motivation && m.motivation[d]));
         var isToday = ds === t, math = dayMath(active.length, done, logged, streak, !isToday);
-        var prev = total;
-        total = Math.min(CAP, Math.max(0, total + math.net));
+        var prev = total, b = bonus[ds] || 0;
+        if (b) usedBonus[ds] = 1;
+        total = Math.min(CAP, Math.max(0, total + math.net + b));
         var row = { ds: ds, key: mi.key, d: d, n: active.length, done: done, logged: logged, isToday: isToday,
           pct: math.pct, streak: math.streak, mult: math.mult, base: math.base, perfect: math.perfect, checkin: math.checkin,
-          gain: math.gain, penalty: math.penalty, net: total - prev, raw: math.net, total: total };
+          gain: math.gain, penalty: math.penalty, bonus: b, ach: achBonus[ds] || 0, net: total - prev, raw: math.net + b, total: total };
         res.days.push(row);
         if (isToday) { todayInfo = { row: row, active: active, streakPrev: streak, m: m, d: d, mi: mi }; }
         streak = math.streak;
       }
       res.monthEnd[mi.key] = levelOf(total).level;
     });
+    /* bonus earned on a date that has no habit row (no habits that day) still counts */
+    Object.keys(bonus).forEach(function (ds) { if (!usedBonus[ds] && ds <= last) total = Math.min(CAP, Math.max(0, total + bonus[ds])); });
     res.total = total;
     res.streakEnd = streak;
     return finish(res, todayInfo);
@@ -81,6 +93,16 @@
     res.yesterday = finished.length ? finished[finished.length - 1] : null;
     res.recent = finished.slice(-7);
     res.streak = ti ? ti.row.streak : (res.streakEnd || 0);
+    /* day / week totals for the leaderboard (decay counts against the week, never below 0) */
+    var t0 = S.today(), wk = weekKey(t0), pd = S.parse(wk); pd.setDate(pd.getDate() - 7);
+    var pwk = S.ymd(pd.getFullYear(), pd.getMonth(), pd.getDate()), wsum = 0, psum = 0, tsum = 0;
+    res.days.forEach(function (r) {
+      var k = weekKey(r.ds);
+      var lb = r.raw - (r.ach || 0); /* leaderboard XP leaves out achievement bonuses, so a backlog of unlocks cannot win the day */
+      if (k === wk) wsum += lb; else if (k === pwk) psum += lb;
+      if (r.ds === t0) tsum = lb;
+    });
+    res.wk = wk; res.pwk = pwk; res.weekXp = Math.max(0, wsum); res.prevWeekXp = Math.max(0, psum); res.todayXp = Math.max(0, tsum);
     res.today = ti ? todayBlock(res, ti) : null;
     return res;
   }
@@ -112,7 +134,7 @@
   }
 
   HT.xp = {
-    cfg: C, thresholds: T, maxLevel: MAXL, levelOf: levelOf, compute: compute, dayMath: dayMath,
+    cfg: C, weekKey: weekKey, thresholds: T, maxLevel: MAXL, levelOf: levelOf, compute: compute, dayMath: dayMath,
     xpFor: function (level) { return T[Math.max(1, Math.min(MAXL, level))]; }
   };
 })();

@@ -36,6 +36,9 @@
         (route === mi.key ? ' aria-current="page"' : '') + ' title="' + mi.name + ' ' + mi.y + '">' + label +
         '<i class="tbar"><b style="width:' + Math.round(st.progress * 100) + '%"></b></i></a>';
     });
+    [['board', 'Board'], ['quests', 'Quests'], ['awards', 'Awards']].forEach(function (x) {
+      h += '<a class="tab' + (route === x[0] ? ' on' : '') + '" href="#/' + x[0] + '">' + x[1] + (x[0] === 'board' && route !== 'board' && HT.board ? HT.board.badge() : '') + '</a>';
+    });
     h += '<a class="tab' + (route === 'ranks' ? ' on' : '') + '" href="#/ranks">Ranks</a>';
     h += '<a class="tab' + (route === 'guide' ? ' on' : '') + '" href="#/guide">Guide</a>';
     $('#tabs').innerHTML = h;
@@ -341,9 +344,10 @@
       ['Log mood and motivation', 'Rate both from 1 to 10 under Mood and motivation. The charts below show how your mindset moves through the month and week by week.'],
       ['Log protein and workouts', 'Type your grams for each day under Protein and set the month’s goal. The Protein goal habit ticks itself when you reach it. On the Workout calendar, tap the days you trained and your gym habit is ticked for you.'],
       ['Check the dashboard', 'The heatmap shows every day of the year. Click any day to jump to its month.'],
+      ['Play with others', 'Join the Board to climb the leaderboard, see who just levelled up, and cheer with kudos. Post or join a Quest (a pickup game, a group run) and get the host to confirm you for bonus XP. Awards lists every achievement, like Buff Me Up for hitting your protein goal 7 days straight.'],
       ['Earn XP and climb the ranks', 'Every habit you finish pays XP, shown beside each quest in the side panel (or the bar at the bottom on a phone). Stay consistent to build a streak bonus. Skip too much and you lose XP, so your level and medal can drop. The Ranks tab has the full rules.']
     ];
-    var h = '<div class="page-head"><h1>Guide</h1><p class="sub">Seven steps, then keep showing up.</p></div><ol class="steps">';
+    var h = '<div class="page-head"><h1>Guide</h1><p class="sub">Eight steps, then keep showing up.</p></div><ol class="steps">';
     steps.forEach(function (s, i) { h += '<li><span class="sn">' + (i + 1) + '</span><div><h3>' + s[0] + '</h3><p>' + s[1] + '</p></div></li>'; });
     return h + '</ol><section class="card"><h2>How the scores work</h2><p class="muted">Habit progress is ticks completed divided by habits times days so far. Mindset score is the average of mood and motivation for the days you logged, out of 10. Track honestly, and let quiet progress compound over time.</p></section>';
   }
@@ -353,7 +357,7 @@
     dirty = false;
     var view = $('#view'), y = window.scrollY, sl = $$('.scroll', view).map(function (e) { return e.scrollLeft; });
     renderTabs();
-    view.innerHTML = route === 'dashboard' ? dashboardHTML() : route === 'ranks' ? HT.hud.ranksHTML() : route === 'guide' ? guideHTML() : monthHTML(route);
+    view.innerHTML = route === 'dashboard' ? dashboardHTML() : route === 'ranks' ? HT.hud.ranksHTML() : SOCIAL[route] ? HT.board.pageHTML(route) : route === 'guide' ? guideHTML() : monthHTML(route);
     if (keep) {
       window.scrollTo(0, y);
       $$('.scroll', view).forEach(function (e, i) { if (sl[i] != null) e.scrollLeft = sl[i]; });
@@ -361,7 +365,11 @@
     syncScrollers();
     updateChip();
     HT.hud.render();
+    HT.board.after(route);
   }
+  var SOCIAL = { board: 1, quests: 1, awards: 1 };
+  HT.rerender = function () { render(true); };
+  HT.rerenderTabs = function () { renderTabs(); };
 
   function syncScrollers() {
     var list = $$('.scroll[data-sync]'), lock = false;
@@ -388,14 +396,14 @@
 
   function parseRoute() {
     var h = location.hash.replace(/^#\/?/, '');
-    if (h === 'guide' || h === 'dashboard' || h === 'ranks') return h;
+    if (h === 'guide' || h === 'dashboard' || h === 'ranks' || SOCIAL[h]) return h;
     if (S.byKey[h]) return h;
     return 'dashboard';
   }
   function onRoute() {
     route = parseRoute();
     var t = S.today().slice(0, 7);
-    document.title = (route === 'dashboard' ? 'Dashboard' : route === 'ranks' ? 'Ranks' : route === 'guide' ? 'Guide' : S.byKey[route].name + ' ' + S.byKey[route].y) + ' · ' + CFG.title;
+    document.title = (route === 'dashboard' ? 'Dashboard' : route === 'ranks' ? 'Ranks' : route === 'board' ? 'Leaderboard' : route === 'quests' ? 'Quest board' : route === 'awards' ? 'Achievements' : route === 'guide' ? 'Guide' : S.byKey[route].name + ' ' + S.byKey[route].y) + ' · ' + CFG.title;
     render(false);
     window.scrollTo(0, 0);
     focusToday();
@@ -571,6 +579,7 @@
   HT.onCommit = function (key, data) { if (user) HT.cloud.push(user.uid, key, data); };
 
   function onUser(u) {
+    HT.user = u; HT.social.setUser(u);
     if (u) {
       user = u; firstSnap = true;
       S.load('ht:v1:' + u.uid);
@@ -606,8 +615,13 @@
 
     window.addEventListener('hashchange', onRoute);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) render(true); });
+    HT.awards.setScope(HT.demo ? 'demo' : 'local', { hold: HT.cloud.enabled && !HT.demo });
     onRoute();
-    HT.cloud.init(onUser);
+    HT.cloud.init(onUser).then(function (ok) { if (!ok && !HT.demo) HT.awards.setScope('local'); });
+    if (HT.demo) {
+      HT.user = { name: 'You' }; HT.demoSocial.start(); HT.social.setUser({ uid: HT.demoSocial.ME, name: 'You' });
+      if (new URLSearchParams(location.search).get('nojoin') !== '1') setTimeout(function () { HT.social.join('You', 4); }, 500);
+    }
   }
   boot();
 })();

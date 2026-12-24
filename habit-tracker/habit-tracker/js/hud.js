@@ -94,7 +94,7 @@
         '<div class="hud-today"><span>' + sgn(td.gain) + ' XP <small>of ' + fmt(td.maxGain) + ' possible</small></span></div>' +
         xpBar(td.maxGain ? Math.min(1, td.gain / td.maxGain) : 0, null, 'today') +
         '<p class="hud-hint ' + td.hint.tone + '">' + esc(td.hint.text) + '</p>' + questList(td) +
-        '<p class="hud-note">Each habit is worth about ' + Math.round(td.perHabit) + ' XP right now. Add a habit and every quest is rebalanced.</p></div>';
+        '<p class="hud-note">Each habit is worth about ' + Math.round(td.perHabit) + ' XP right now. Add a habit and every quest is rebalanced.</p>' + (HT.board ? HT.board.hudLine() : '') + '</div>';
     } else {
       var t0 = S.today();
       h += '<div class="hud-sec"><p class="hud-note">' + (t0 < CFG.startDate ? 'Quests unlock on ' + CFG.startDate + '.' : 'The season is over. Final rank locked in.') + '</p></div>';
@@ -203,6 +203,9 @@
     document.body.style.setProperty('--tier', cur.tier.p.mid);
     if (pending && pending.before) reactions(pending.before, cur);
     pending = null; last = cur;
+    /* achievements may unlock (which re-renders once with the bonus), then share my stats */
+    if (HT.ach) HT.ach.sync(cur);
+    if (HT.social) HT.social.publish(cur);
   }
 
   HT.onChange = function () { if (!pending) pending = { before: last }; };
@@ -275,5 +278,5 @@
     return h;
   }
 
-  HT.hud = { render: render, ranksHTML: ranksHTML, state: function () { return cur; } };
+  HT.hud = { sfx: function (n) { if (SND[n]) blip(SND[n]); }, render: render, ranksHTML: ranksHTML, state: function () { return cur; } };
 })();

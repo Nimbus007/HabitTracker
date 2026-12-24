@@ -74,5 +74,8 @@
     }, 700);
   }
 
-  HT.cloud = { enabled: enabled, init: init, signInGoogle: signInGoogle, signInEmail: signInEmail, signOut: signOut, subscribe: subscribe, push: push };
+  /* social.js talks to Firestore through this (null until the SDK has loaded) */
+  function api() { return fb && db ? { fs: fb.fs, db: db } : null; }
+
+  HT.cloud = { api: api, enabled: enabled, init: init, signInGoogle: signInGoogle, signInEmail: signInEmail, signOut: signOut, subscribe: subscribe, push: push };
 })();
