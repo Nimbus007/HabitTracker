@@ -9,8 +9,9 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23785FFA'/%3E%3Cpath d='M9 16.5l5 5 9-10' fill='none' stroke='%230B102A' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/levels.css">
   <script>
     /* Apply the saved theme before first paint to avoid a flash. */
     try { var t = localStorage.getItem('ht:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -37,18 +38,25 @@
 
   <nav class="tabs" aria-label="Pages and months"><div class="tabs-in" id="tabs"></div></nav>
 
-  <main id="view" tabindex="-1"></main>
+  <div class="shell">
+    <main id="view" tabindex="-1"></main>
+    <aside id="hud" aria-label="Level, medal and today's XP"></aside>
+  </div>
 
   <footer class="foot">Keep showing up. Track honestly. Let quiet progress compound.</footer>
 
+  <div id="hudBar"></div>
   <dialog id="dlg" aria-live="polite"></dialog>
   <input type="file" id="file" accept="application/json,.json" hidden>
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/config.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/medals.js"></script>
+  <script src="js/xp.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/cloud.js"></script>
+  <script src="js/hud.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

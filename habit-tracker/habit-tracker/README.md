@@ -9,8 +9,12 @@ Tracking window: **Dec 16, 2026 to Dec 31, 2027**. Change it in `js/config.js`.
 ```
 index.html          the page
 css/styles.css      all styling (dark and light themes)
+css/levels.css      styling for the level system
 js/config.js        dates, starter habits, Firebase keys  <- the only file you edit
 js/store.js         data, progress, streak and mindset maths
+js/xp.js            level system: XP, decay, streak bonus, levels 1 to 100
+js/medals.js        rank tiers and the 8-bit pixel medals
+js/hud.js           side panel, mobile bar, XP pop-ups, level-up screen, Ranks page
 js/cloud.js         optional Firebase sync
 js/charts.js        small SVG charts
 js/app.js           the interface
@@ -83,6 +87,30 @@ The Spark plan includes 50,000 reads and 20,000 writes per day. One person ticki
 - **Workout calendar:** tap the days you trained. It ticks the **Gym or movement** habit for you, and ticking that habit in the grid lights up the calendar, so the two always match. Future days are locked.
 - **Progress:** ticks completed divided by habits times days so far. Future days are locked and do not count against you.
 - **Menu (three dots):** download or restore a JSON backup.
+
+## Level system
+
+Level 1 to 100, eight medals (Herald, Guardian, Crusader, Archon, Legend, Ancient, Divine, Immortal) with 1 to 5 stars inside each rank. The side panel (a bar at the bottom on phones, tap it to open) shows your medal, XP bar, streak bonus, and **today's quests** with the XP each habit is worth. You can tick habits straight from it. The **Ranks** tab has the medal ladder, a level-by-month chart and a 14 day XP log.
+
+**Nothing extra is stored.** XP is replayed from your tick history every time the page draws, so it syncs through Firebase with no database change, and it always matches your data.
+
+How a day pays out (all numbers live in `js/config.js` under `xp`):
+
+| Rule | Default |
+| --- | --- |
+| Finish every habit | 60 XP, split evenly across your habits |
+| Perfect day (everything done) | +20 XP |
+| Log mood and motivation | +8 XP |
+| Streak bonus (days with 50%+ done in a row) | +1% per day, up to +50% |
+| Decay (a finished day under 75% done) | up to -70 XP on a 0% day, less the closer you got |
+| XP floor | never below 0, but your level and medal can drop |
+| Level 100 | 26,000 XP total, early levels fast, later ones slower |
+
+Adding a habit rescales every quest (each slice gets smaller, so the daily maximum does not inflate), and a habit added this month only counts from the day you add it, so it never costs you XP for earlier days.
+
+Rough guide from a simulation (steady daily completion over the 381 day window): around 90%+ reaches level 100 by about late November, 80% lands near level 89, 70% near 77, 60% near 62, 50% near 46, and below roughly 45% you slide back down.
+
+Optional extras: sound effects (speaker button in the panel, or `sound: true` in config) and your own medal artwork (put `herald.png`, `guardian.png`, `crusader.png`, `archon.png`, `legend.png`, `ancient.png`, `divine.png`, `immortal.png` in a folder and set `medalImageDir` in config).
 
 ## Customising
 
