@@ -1,9 +1,146 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each signed-in person can read and write only their own tracker data.
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+    function signedIn() { return request.auth != null; }
+    function isUser(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    /* ---------------------------------------------------------------
+       PRIVATE: your tracker data. Only you can read or write it.
+    ---------------------------------------------------------------- */
+    match /users/{uid}/months/{month} {
+      allow read, write: if isUser(uid);
+    }
+
+    /* ---------------------------------------------------------------
+       PRIVATE: your XP awards (achievements and quests).
+       Create-only. A quest award is only accepted if the host really
+       confirmed you in that quest, and for exactly the quest's XP.
+    ---------------------------------------------------------------- */
+    match /users/{uid}/awards/{aid} {
+      allow read: if isUser(uid);
+      allow create: if isUser(uid) && validAward(uid, aid, request.resource.data);
+      allow update, delete: if false;
+    }
+    function questDoc(ref) { return get(/databases/$(database)/documents/quests/$(ref)).data; }
+    function validAward(uid, aid, d) {
+      return d.keys().hasOnly(['xp', 'kind', 'ref', 'ds', 'label', 'ts'])
+        && d.keys().hasAll(['xp', 'kind', 'ref', 'ds'])
+        && d.xp is int && d.xp >= 0 && d.xp <= 250
+        && d.kind in ['ach', 'quest', 'host', 'squad']
+        && d.ref is string && d.ref.matches('[A-Za-z0-9_]+') && d.ref.size() <= 40
+        && d.ds is string && d.ds.size() == 10
+        && (d.kind == 'ach' ? aid == 'a_' + d.ref : questAwardOk(uid, aid, d));
+    }
+    function questAwardOk(uid, aid, d) {
+      return (d.kind == 'quest' && aid == 'q_' + d.ref
+                && uid in questDoc(d.ref).confirmed && d.xp == questDoc(d.ref).xp)
+          || (d.kind == 'host' && aid == 'h_' + d.ref
+                && questDoc(d.ref).host == uid && questDoc(d.ref).confirmed.size() >= 1 && d.xp == questDoc(d.ref).xp + 3)
+          || (d.kind == 'squad' && aid == 's_' + d.ref
+                && questDoc(d.ref).confirmed.size() >= 3
+                && (uid in questDoc(d.ref).confirmed || questDoc(d.ref).host == uid) && d.xp == 2);
+    }
+
+    /* ---------------------------------------------------------------
+       PUBLIC (to signed-in players): the leaderboard card.
+       Only its owner can write it, with sanity limits on every number.
+    ---------------------------------------------------------------- */
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isUser(uid) && validProfile(request.resource.data);
+      allow delete: if isUser(uid);
+    }
+    function validProfile(d) {
+      return d.keys().hasOnly(['name', 'av', 'level', 'xp', 'tier', 'streak', 'today', 'week', 'pw', 'mv', 'pr', 'ach', 'kg', 'joined', 'updated'])
+        && d.keys().hasAll(['name', 'av', 'level', 'xp', 'tier', 'streak', 'today', 'week', 'pw', 'mv', 'pr', 'ach', 'kg', 'joined'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 24
+        && d.av is int && d.av >= 0 && d.av < 100000
+        && d.level is int && d.level >= 1 && d.level <= 100
+        && d.xp is number && d.xp >= 0 && d.xp <= 100000
+        && d.tier is string && d.tier.size() <= 12
+        && d.streak is int && d.streak >= 0 && d.streak <= 1000
+        && d.today is map && d.today.xp is number && d.today.xp >= 0 && d.today.xp <= 1000
+        && d.week is map && d.week.xp is number && d.week.xp >= 0 && d.week.xp <= 5000
+        && d.pw is map && d.pw.xp is number && d.pw.xp >= 0 && d.pw.xp <= 5000
+        && d.mv is map && d.mv.n is number && d.mv.n >= 0 && d.mv.n <= 31
+        && d.pr is map && d.pr.n is number && d.pr.n >= 0 && d.pr.n <= 31
+        && d.ach is map && d.ach.size() <= 80
+        && d.kg is int && d.kg >= 0;
+    }
+
+    /* ---------------------------------------------------------------
+       PUBLIC (to signed-in players): the activity feed.
+       You can only post as yourself. Anyone can add or change their OWN
+       kudos on a post (one emoji each), and nothing else.
+    ---------------------------------------------------------------- */
+    match /feed/{eid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && validEvent(request.resource.data);
+      allow update: if signedIn() && (
+        (resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid && validEvent(request.resource.data))
+        || kudosOnly());
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+    function validEvent(d) {
+      return d.keys().hasOnly(['uid', 'name', 'av', 'type', 'ts', 'ds', 'xp', 'level', 'tier', 'ref', 'text', 'kudos'])
+        && d.keys().hasAll(['uid', 'name', 'type', 'ts'])
+        && d.name is string && d.name.size() <= 24
+        && d.type in ['xp', 'lv', 'rank', 'ach', 'quest', 'qdone', 'join']
+        && d.ts is number && d.ts <= request.time.toMillis() + 3600000
+        && (!('text' in d) || (d.text is string && d.text.size() <= 80))
+        && (!('xp' in d) || (d.xp is number && d.xp >= 0 && d.xp <= 5000))
+        && (!('kudos' in d) || d.kudos is map);
+    }
+    function kudosOnly() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kudos'])
+        && request.resource.data.kudos.diff(resource.data.get('kudos', {})).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in request.resource.data.kudos)
+            || request.resource.data.kudos[request.auth.uid] in ['🔥', '👏', '💪']);
+    }
+
+    /* ---------------------------------------------------------------
+       PUBLIC (to signed-in players): the quest board.
+       - The host creates a quest and can delete it.
+       - Anyone can join, leave or claim ("I did it") for THEMSELVES only.
+       - Only the host can confirm, and only people who claimed themselves,
+         never the host. Nothing else about a quest can change.
+    ---------------------------------------------------------------- */
+    match /quests/{qid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.host == request.auth.uid && validQuest(request.resource.data)
+        && request.resource.data.joined.size() == 0 && request.resource.data.claimed.size() == 0 && request.resource.data.confirmed.size() == 0;
+      allow update: if signedIn() && (hostConfirms() || participantEdits());
+      allow delete: if signedIn() && resource.data.host == request.auth.uid;
+    }
+    function validQuest(d) {
+      return d.keys().hasOnly(['host', 'hostName', 'hostAv', 'title', 'note', 'place', 'cat', 'when', 'xp', 'created', 'joined', 'claimed', 'confirmed'])
+        && d.keys().hasAll(['host', 'hostName', 'hostAv', 'title', 'note', 'place', 'cat', 'when', 'xp', 'created', 'joined', 'claimed', 'confirmed'])
+        && d.hostName is string && d.hostName.size() <= 24
+        && d.title is string && d.title.size() >= 3 && d.title.size() <= 60
+        && d.note is string && d.note.size() <= 140
+        && d.place is string && d.place.size() <= 40
+        && d.cat in ['sport', 'cardio', 'strength', 'mind', 'food', 'learn', 'social', 'chore']
+        && d.when is string && d.when.size() == 10
+        && d.xp in [5, 8, 10]
+        && d.joined is map && d.claimed is map && d.confirmed is map;
+    }
+    function hostConfirms() {
+      return resource.data.host == request.auth.uid
+        && request.resource.data.host == resource.data.host
+        && request.resource.data.joined == resource.data.joined
+        && request.resource.data.claimed == resource.data.claimed
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmed'])
+        && request.resource.data.confirmed.keys().hasOnly(request.resource.data.claimed.keys())
+        && !(resource.data.host in request.resource.data.confirmed);
+    }
+    function participantEdits() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['joined', 'claimed'])
+        && request.resource.data.joined.diff(resource.data.joined).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.claimed.diff(resource.data.claimed).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in request.resource.data.joined) || request.resource.data.joined[request.auth.uid].size() <= 24)
+        && (!(request.auth.uid in request.resource.data.claimed) || request.auth.uid in request.resource.data.joined)
+        && request.resource.data.confirmed.keys().hasOnly(request.resource.data.claimed.keys());
     }
   }
 }

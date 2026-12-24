@@ -10,11 +10,16 @@ Tracking window: **Dec 16, 2026 to Dec 31, 2027**. Change it in `js/config.js`.
 index.html          the page
 css/styles.css      all styling (dark and light themes)
 css/levels.css      styling for the level system
+css/social.css      styling for the board, quests, awards and notifications
 js/config.js        dates, starter habits, Firebase keys  <- the only file you edit
 js/store.js         data, progress, streak and mindset maths
 js/xp.js            level system: XP, decay, streak bonus, levels 1 to 100
 js/medals.js        rank tiers and the 8-bit pixel medals
 js/hud.js           side panel, mobile bar, XP pop-ups, level-up screen, Ranks page
+js/ach.js           54 achievements and the XP awards ledger
+js/social.js        leaderboard profiles, live feed, kudos, quests (Firestore)
+js/board.js         Board, Quests and Awards pages, bottom-left notifications
+js/demo-social.js   fake backend and bot players for ?demo=1
 js/cloud.js         optional Firebase sync
 js/charts.js        small SVG charts
 js/app.js           the interface
@@ -112,12 +117,58 @@ Rough guide from a simulation (steady daily completion over the 381 day window):
 
 Optional extras: sound effects (speaker button in the panel, or `sound: true` in config) and your own medal artwork (put `herald.png`, `guardian.png`, `crusader.png`, `archon.png`, `legend.png`, `ancient.png`, `divine.png`, `immortal.png` in a folder and set `medalImageDir` in config).
 
+## Playing with others (Board, Quests, Awards)
+
+Try it first with no setup: open `index.html?demo=1`. You get a fake crew of bot players who earn XP, level up, hand out kudos and join your quests while you watch.
+
+**Turn it on for real (3 minutes, one required step):**
+
+1. Make sure Firebase sync works (steps 3 to 8 above).
+2. **Replace your Firestore rules.** Firebase console > Firestore Database > Rules, paste the whole new `firestore.rules`, **Publish**. Do this before using the Board, otherwise it shows "Social database is locked". The new rules still keep your tracker data private.
+3. Push the site. Everyone who should play signs in on the same site and taps **Join the leaderboard** (opt-in, so your private tracker stays private until you choose).
+
+**What others can see** once you join: display name, pixel avatar, level, XP, streak, workouts and protein days this month, achievement badges, and posts like "reached Level 23". **Never** your habits, ticks, notes or mood.
+
+**Board.** Six leaderboards: Today, Week, All-time, Streak, Movement (workouts this month) and Protein (goal days this month). A live feed shows who earned XP, levelled up, ranked up or unlocked a badge, and you can send 🔥 👏 💪 kudos. Cards also pop up in the bottom-left corner when a friend earns XP or levels up, when someone reacts to you, and when quests need your attention. A red dot on the Board tab counts what you missed.
+
+**Quests.** Anyone who joined can post a real-life quest (pickup basketball, a group run, meal prep). Others join, tap **I did it** on the day, and the **host confirms** who showed up.
+
+| Reward | XP |
+| --- | --- |
+| Quick quest (about 30 min) | +5 |
+| Standard (about an hour, or a group) | +8 |
+| Epic (big effort) | +10 |
+| Host bonus, once someone is confirmed | +3 |
+| Squad bonus, when 3+ people are confirmed | +2 each |
+| Daily cap on quest XP | 20 (set `questDayCap`) |
+
+**Achievements.** 54 of them, in ten groups (Consistency, Perfection, Signature habits, Protein, Movement, Mindset, Volume, Levels, Social, Seasonal), each Bronze (+10 XP), Silver (+25), Gold (+60) or Legend (+120). Examples: *Buff Me Up* (protein goal 7 days straight), *Never Stop Moving* (workout 7 days in a row), *Four Week Fire* (3+ workouts a week for 4 weeks), *Podium Finish*, *Squad Goals*. Habit-specific ones (cold shower, journal, early start, deep work, alcohol free, learn, track money) match your habit **names**, so renaming a habit changes whether it counts. Achievement XP is left out of the Today and Week boards so a backlog of unlocks cannot win the day.
+
+**Fairness, honestly.** There is no server, so your app reports its own numbers. The rules stop people writing as someone else, editing each other's posts, or confirming their own quests, and they cap every number to a sane range, and quest XP is only accepted when the host confirmed you. But a determined player who edits the page code could still fake their own level. It is built for friends who play fair, not for strangers competing for prizes.
+
+**Who can join?** Anyone who can sign up on your site can see the board. Share the link only with your crew, or turn off sign-up methods you do not use (README step 3).
+
+**Cost.** One tick writes a small profile update and feed post (throttled to every few seconds). A crew of 10 stays far inside the free Spark limits.
+
+**Checking the rules after publishing (optional).** In Firebase > Firestore > Rules > Rules playground, simulate a signed-in user writing `/profiles/<some-other-uid>` and confirm it is denied, and writing `/profiles/<their-own-uid>` with a valid card and confirm it is allowed.
+
 ## Customising
 
 - Starter habits, dates and the page title: `js/config.js`. To change the starting protein goal (default 120 g), add `proteinGoal: 140,` next to `title` in `js/config.js`.
 - Colours and fonts: the variables at the top of `css/styles.css`.
 
 ## Data layout
+
+Social data (only used once you join):
+
+```
+profiles/{uid}                 leaderboard card: name, level, xp, streak, today/week xp, badges
+feed/{eventId}                 posts like "xp_<uid>_<date>", "lv_<uid>_<level>", kudos inside
+quests/{questId}               title, when, xp, host, and joined / claimed / confirmed maps
+users/{uid}/awards/{awardId}   your XP awards (a_<achievement>, q_/h_/s_<quest>), private
+```
+
+Your tracker data:
 
 Each month is one Firestore document at `users/{uid}/months/{yyyy-mm}`:
 
