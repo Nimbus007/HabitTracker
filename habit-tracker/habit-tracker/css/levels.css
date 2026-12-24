@@ -124,7 +124,7 @@ button.quest:active { transform: translateY(2px); }
 
 .lvl-banner { position: fixed; z-index: 350; top: 76px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 18px 8px 12px; pointer-events: none;
   background: var(--panel); color: var(--text); box-shadow: 0 -4px 0 0 var(--tier), 0 4px 0 0 var(--tier), -4px 0 0 0 var(--tier), 4px 0 0 0 var(--tier); animation: drop .35s steps(5); }
-.lvl-banner .px { font-size: 11px; } .lvl-banner.out { opacity: 0; transition: opacity .35s; }
+.lvl-banner .px { font-size: 11px; white-space: nowrap; } .lvl-banner.out { opacity: 0; transition: opacity .35s; }
 @keyframes drop { from { transform: translate(-50%, -30px); opacity: 0; } }
 
 /* ----- ranks page ----- */
