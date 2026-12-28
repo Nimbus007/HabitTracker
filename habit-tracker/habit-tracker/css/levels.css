@@ -12,7 +12,7 @@
   #hud { display: block; flex: none; width: 340px; position: sticky; top: 76px; margin: 28px 24px 40px 0;
          max-height: calc(100vh - 92px); overflow-y: auto; scrollbar-width: thin; padding: 4px; }
 }
-@media (max-width: 1199px) {
+@media (min-width: 720px) and (max-width: 1199px) {
   .hudbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; align-items: center; gap: 12px;
             padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--panel) 94%, transparent);
             backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 0; border-top: 3px solid var(--tier);
@@ -28,7 +28,7 @@
 
 /* ----- medals ----- */
 .medal { display: block; image-rendering: pixelated; image-rendering: crisp-edges; flex: none; height: auto; }
-.medal-sm { width: 46px; } .medal-md { width: 92px; } .medal-xl { width: 124px; } .medal-hero { width: min(240px, 60vw); }
+.medal-xs { width: 28px; } .medal-sm { width: 46px; } .medal-md { width: 92px; } .medal-xl { width: 124px; } .medal-hero { width: min(240px, 60vw); }
 .medal-xl, .medal-hero { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tier) 55%, transparent)); }
 
 /* ----- side panel (pixel frame made from stepped box-shadows) ----- */
@@ -148,3 +148,12 @@ button.quest:active { transform: translateY(2px); }
 [data-theme="light"] .xbar i { filter: saturate(1.1); }
 [data-theme="light"] .hud-rank, [data-theme="light"] .rh-rank { color: var(--tier); }
 @media (prefers-reduced-motion: reduce) { .lvl-conf { display: none; } .xpfloat { animation-duration: .01s; } }
+
+/* ----- phone header chip ----- */
+.hudchip { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 6px; row-gap: 3px; height: 38px; padding: 0 10px 0 6px;
+  background: var(--panel); border: 1px solid color-mix(in srgb, var(--tier) 60%, var(--line)); border-radius: 12px; color: var(--text); }
+.hudchip .medal { grid-row: span 2; }
+.hudchip .px { font-size: 9px; line-height: 1; align-self: end; }
+.hc-bar { display: block; height: 4px; width: 100%; background: var(--panel-2); border-radius: 2px; overflow: hidden; align-self: start; }
+.hc-bar b { display: block; height: 100%; background: var(--tier); }
+.quest.gymq { --hc: var(--heat, #FF5A5F); }

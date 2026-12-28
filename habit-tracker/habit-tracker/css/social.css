@@ -116,7 +116,12 @@ dialog { max-height: 92vh; overflow-y: auto; }
 @keyframes slidein { from { transform: translateX(-60px); opacity: 0; } }
 .hud-chase { font-size: 12px; font-weight: 700; padding: 8px 10px; background: var(--panel-2); border-left: 4px solid var(--c3); } .hud-chase.lead { border-color: var(--gold); }
 
-@media (max-width: 1199px) { #feedToasts { bottom: 88px; } #toast { bottom: 170px; } }
+@media (min-width: 720px) and (max-width: 1199px) { #feedToasts { bottom: 88px; } #toast { bottom: 170px; } }
+@media (max-width: 719px) {
+  #feedToasts { left: 10px; right: 10px; width: auto; bottom: calc(92px + env(safe-area-inset-bottom)); gap: 6px; }
+  #feedToasts .ftoast:not(:last-child) { display: none; }
+  .ftoast { padding: 8px 10px; font-size: 12px; }
+}
 @media (max-width: 960px) { .board-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .lb-row { grid-template-columns: 28px 34px minmax(0, 1fr) auto; } .lb-row .lb-med, .lb-row .ach { display: none; }
