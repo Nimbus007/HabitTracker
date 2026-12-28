@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Habit Tracker 2027</title>
-  <meta name="description" content="A daily habit, mood and motivation tracker for 2027.">
+  <meta name="description" content="A daily habit, mood, motivation and gym tracker for 2027.">
   <meta name="theme-color" content="#0B102A">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23785FFA'/%3E%3Cpath d='M9 16.5l5 5 9-10' fill='none' stroke='%230B102A' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/levels.css">
   <link rel="stylesheet" href="css/social.css">
+  <link rel="stylesheet" href="css/gym.css">
   <script>
     /* Apply the saved theme before first paint to avoid a flash. */
     try { var t = localStorage.getItem('ht:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -27,7 +28,8 @@
       <span id="brandTitle">Habit Tracker 2027</span>
     </a>
     <div class="top-actions">
-      <button id="syncChip" class="chip" type="button" data-act="sync"></button>
+      <span id="hudChip"></span>
+      <button id="syncChip" class="sync" type="button" data-act="sync"></button>
       <button id="themeBtn" class="icon-btn" type="button"></button>
       <button class="icon-btn" type="button" data-act="menu" aria-label="Backup and more">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
@@ -37,7 +39,8 @@
 
   <div id="demoBanner" class="demo" hidden>You are viewing sample data. Nothing here is saved. <a href="./">Open my tracker</a></div>
 
-  <nav class="tabs" aria-label="Pages and months"><div class="tabs-in" id="tabs"></div></nav>
+  <nav class="tabs" aria-label="Pages"><div class="tabs-in" id="tabs"></div></nav>
+  <div id="monthPanel" class="mpanel" role="dialog" aria-label="Months" hidden></div>
 
   <div class="shell">
     <main id="view" tabindex="-1"></main>
@@ -47,6 +50,7 @@
   <footer class="foot">Keep showing up. Track honestly. Let quiet progress compound.</footer>
 
   <div id="hudBar"></div>
+  <nav id="dock" class="dock" aria-label="Main"></nav>
   <dialog id="dlg" aria-live="polite"></dialog>
   <input type="file" id="file" accept="application/json,.json" hidden>
   <div id="toast" role="status" aria-live="polite"></div>
@@ -61,6 +65,7 @@
   <script src="js/social.js"></script>
   <script src="js/board.js"></script>
   <script src="js/demo-social.js"></script>
+  <script src="js/gym.js"></script>
   <script src="js/hud.js"></script>
   <script src="js/app.js"></script>
 </body>
