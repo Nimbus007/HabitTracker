@@ -1,6 +1,6 @@
 # Habit Tracker 2027
 
-Your Excel tracker, rebuilt as a website. Tick habits daily, log mood and motivation, and watch the whole year fill in on a heatmap. Runs on **GitHub Pages** (free) and syncs through **Firebase** (free Spark plan, no card needed).
+Your Excel tracker, rebuilt as a website. Tick habits daily, log mood, motivation and your gym sessions, and watch the whole year fill in on a heatmap and on a muscle map. Runs on **GitHub Pages** (free) and syncs through **Firebase** (free Spark plan, no card needed).
 
 Tracking window: **Dec 16, 2026 to Dec 31, 2027**. Change it in `js/config.js`.
 
@@ -11,6 +11,7 @@ index.html          the page
 css/styles.css      all styling (dark and light themes)
 css/levels.css      styling for the level system
 css/social.css      styling for the board, quests, awards and notifications
+css/gym.css         styling for the Gym page
 js/config.js        dates, starter habits, Firebase keys  <- the only file you edit
 js/store.js         data, progress, streak and mindset maths
 js/xp.js            level system: XP, decay, streak bonus, levels 1 to 100
@@ -20,6 +21,7 @@ js/ach.js           54 achievements and the XP awards ledger
 js/social.js        leaderboard profiles, live feed, kudos, quests (Firestore)
 js/board.js         Board, Quests and Awards pages, bottom-left notifications
 js/demo-social.js   fake backend and bot players for ?demo=1
+js/gym.js           gym log: exercise library, muscle map, radar chart, muscle ranks, lift progress
 js/cloud.js         optional Firebase sync
 js/charts.js        small SVG charts
 js/app.js           the interface
@@ -85,13 +87,31 @@ The Spark plan includes 50,000 reads and 20,000 writes per day. One person ticki
 
 ## Using it
 
-- **Dashboard:** check in for today, see the year heatmap, and open any month.
-- **Month tabs:** tap squares to tick habits, rename habits by clicking their name, add or remove habits below the grid. A new month starts with last month's habits.
+- **Dashboard:** check in for today, see this week at the gym, see the year heatmap, and open any month.
+- **Months tab:** every month is grouped under one tab. Click it to open all of them at once, each with its progress. On a month page, the arrows beside the title step to the previous or next month.
+- **On a phone:** a bar at the bottom has Home, Months, Gym, Ranks and More (Board, Quests, Awards, Guide, sync, theme and backup). The round + button logs a workout. Your level sits in the header; tap it for the full panel.
+- **Month pages:** tap squares to tick habits, rename habits by clicking their name, add or remove habits below the grid. A new month starts with last month's habits.
 - **Mood and motivation:** pick 1 to 10 for each day. Mindset score is the average of the two as a share of 10.
 - **Protein:** type your grams for each day in the Protein card (or in the Today card on the dashboard). Set the daily goal at the top of the card; it is saved per month and the next month starts from it. The **Protein goal** habit ticks itself on days you reach the goal, so it cannot be ticked by hand.
 - **Workout calendar:** tap the days you trained. It ticks the **Gym or movement** habit for you, and ticking that habit in the grid lights up the calendar, so the two always match. Future days are locked.
 - **Progress:** ticks completed divided by habits times days so far. Future days are locked and do not count against you.
 - **Menu (three dots):** download or restore a JSON backup.
+
+## Gym
+
+Open the **Gym** tab (or tap **+** on a phone).
+
+- **Log:** pick a day in the week strip, then **Add exercise or sport**. Search about 60 built-in lifts and sports (bench press, squat, lat pulldown, basketball, pickleball, badminton, running, swimming and more), or create your own and choose the muscles it works. Lifts take kg and reps for each set and start from what you did last time. Sports and cardio take minutes.
+- **Muscle map:** the body starts gray. **Ranks** colours each muscle by its rank. **Today**, **7 days** and **30 days** show a heat map of what you trained. Tap a muscle to see its rank and what trains it most.
+- **Training balance:** a radar (web) chart of ten groups: shoulders, chest, back, biceps, triceps, forearms, core, glutes, thighs, and shins and calves.
+- **Lift progress:** heaviest set, estimated one-rep max, a chart over time and recent sessions for each lift. A heavier set than ever before gets a **New best** badge.
+- **Recent activity:** your last ten sessions. Tap one to open it in the log.
+
+**Muscle ranks.** Each set gives its main muscles 10 XP and the muscles it also works 4 XP (plus 10 more for a new best). Each minute of sport gives 0.6 and 0.25. Ranks: Unranked, Bronze (1), Silver (250), Gold (700), Platinum (1,500), Diamond (2,800), Emerald (4,500), Champion (7,000), Iridescent (10,000), each split into III, II and I. Your **overall gym rank** is the average of all ten muscles, so a balanced week climbs fastest.
+
+**Level XP.** Each set counts as 3 minutes of work, and every 3 minutes of lifting, sport or cardio pays 1 XP, plus 5 XP per new best, up to 30 XP a day (`gymMinPerXp`, `gymPrBonus`, `gymDayCap` in `js/config.js`). Logging anything also ticks your **Gym or movement** habit for that day.
+
+Gym entries are stored inside each month, so they sync through Firebase and go into backups with no change to your Firestore rules.
 
 ## Level system
 
@@ -182,6 +202,10 @@ Each month is one Firestore document at `users/{uid}/months/{yyyy-mm}`:
   "motivation": { "1": 7 },
   "protein":    { "1": 142, "2": 118 },
   "proteinGoal": 140,
+  "gym":        { "1": [{ "id": "e1", "ex": "bench", "t": "s", "sets": [[60, 8], [62.5, 6]] },
+                        { "id": "e2", "ex": "basketball", "t": "m", "min": 60 },
+                        { "id": "e3", "ex": "c_sled_push", "t": "s", "name": "Sled push",
+                          "mus": { "p": ["thighs"], "s": ["calves"] }, "sets": [[40, 20]] }] },
   "updated":    1767225600000
 }
 ```
