@@ -18,30 +18,111 @@
     more: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
     sun: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
     moon: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>',
-    cloud: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 01-.5-8.97A6 6 0 0118 10.5 3.75 3.75 0 0117.25 18z"/></svg>'
+    cloud: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 01-.5-8.97A6 6 0 0118 10.5 3.75 3.75 0 0117.25 18z"/></svg>',
+    caret: '<svg class="caret" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+    home: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M8 14h2M14 14h2M8 17h2"/></svg>',
+    gym: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg>',
+    trophy: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7"/></svg>',
+    grid: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    x: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
   };
 
-  var route = 'dashboard', user = null, syncState = 'local', firstSnap = true;
+  var route = 'dashboard', user = null, syncState = 'local', firstSnap = true, panelOpen = false;
   var dirty = false, pointerDown = false; /* protein edits redraw once you finish typing */
 
   /* ================= tabs ================= */
+  /* Desktop and tablet: one row of tabs, with every month grouped under a single Months tab.
+     Phones: a floating dock at the bottom (see renderDock). */
+  function navKey() {
+    if (S.byKey[route]) return route;
+    var t = S.today().slice(0, 7);
+    return S.byKey[t] ? t : (S.today() < CFG.startDate ? S.months[0].key : S.months[S.months.length - 1].key);
+  }
   function renderTabs() {
-    var t = S.today(), h = '';
-    h += '<a class="tab' + (route === 'dashboard' ? ' on' : '') + '" href="#/dashboard">Dashboard</a>';
-    S.months.forEach(function (mi, i) {
-      var st = S.monthStats(mi.key);
-      var label = mi.short + (i === 0 || mi.m === 0 ? ' ' + yy(mi) : '');
-      var now = t.slice(0, 7) === mi.key;
-      h += '<a class="tab' + (route === mi.key ? ' on' : '') + (now ? ' now' : '') + '" href="#/' + mi.key + '"' +
-        (route === mi.key ? ' aria-current="page"' : '') + ' title="' + mi.name + ' ' + mi.y + '">' + label +
-        '<i class="tbar"><b style="width:' + Math.round(st.progress * 100) + '%"></b></i></a>';
-    });
-    [['board', 'Board'], ['quests', 'Quests'], ['awards', 'Awards']].forEach(function (x) {
-      h += '<a class="tab' + (route === x[0] ? ' on' : '') + '" href="#/' + x[0] + '">' + x[1] + (x[0] === 'board' && route !== 'board' && HT.board ? HT.board.badge() : '') + '</a>';
-    });
-    h += '<a class="tab' + (route === 'ranks' ? ' on' : '') + '" href="#/ranks">Ranks</a>';
-    h += '<a class="tab' + (route === 'guide' ? ' on' : '') + '" href="#/guide">Guide</a>';
+    var h = '', onMonth = !!S.byKey[route], mk = navKey(), mi = S.byKey[mk];
+    function tab(r, label, extra) {
+      return '<a class="tab' + (route === r ? ' on' : '') + '" href="#/' + r + '"' + (route === r ? ' aria-current="page"' : '') + '>' + label + (extra || '') + '</a>';
+    }
+    h += tab('dashboard', 'Dashboard');
+    h += '<button type="button" class="tab tab-months' + (onMonth ? ' on' : '') + (panelOpen ? ' open' : '') + '" data-act="months" aria-haspopup="dialog" aria-expanded="' + panelOpen + '" aria-controls="monthPanel">' +
+      '<span>' + (onMonth ? mi.name + ' ' + mi.y : 'Months') + '</span>' + I.caret +
+      '<i class="tbar"><b style="width:' + Math.round(S.monthStats(mk).progress * 100) + '%"></b></i></button>';
+    h += tab('gym', 'Gym');
+    h += tab('board', 'Board', route !== 'board' && HT.board ? HT.board.badge() : '');
+    h += tab('quests', 'Quests') + tab('awards', 'Awards') + tab('ranks', 'Ranks') + tab('guide', 'Guide');
     $('#tabs').innerHTML = h;
+    renderDock();
+    if (panelOpen) renderPanel();
+  }
+
+  var MORE = { board: 1, quests: 1, awards: 1, guide: 1 };
+  function renderDock() {
+    var items = [['dashboard', 'Home', I.home], ['months', 'Months', I.cal], ['gym', 'Gym', I.gym], ['ranks', 'Ranks', I.trophy], ['more', 'More', I.grid]];
+    var h = '<div class="dock-in">';
+    items.forEach(function (x) {
+      var on = x[0] === 'months' ? !!S.byKey[route] : x[0] === 'more' ? !!MORE[route] : route === x[0];
+      var badge = x[0] === 'more' && route !== 'board' && HT.board ? HT.board.badge() : '';
+      var inner = x[2] + '<span>' + x[1] + '</span>' + badge;
+      if (x[0] === 'months' || x[0] === 'more') {
+        h += '<button type="button" class="dk' + (on ? ' on' : '') + '" data-act="' + x[0] + '"' + (x[0] === 'months' ? ' aria-expanded="' + panelOpen + '" aria-controls="monthPanel"' : '') + '>' + inner + '</button>';
+      } else {
+        h += '<a class="dk' + (on ? ' on' : '') + '" href="#/' + x[0] + '"' + (on ? ' aria-current="page"' : '') + '>' + inner + '</a>';
+      }
+    });
+    h += '</div>';
+    if (S.today() >= CFG.startDate && S.today() <= CFG.endDate) h += '<button type="button" class="dock-fab" data-act="g-quick" aria-label="Log a workout or sport">' + I.plus + '</button>';
+    $('#dock').innerHTML = h;
+  }
+
+  /* ---------- the Months group: every month in one panel ---------- */
+  function renderPanel() {
+    var t = S.today(), years = {}, order = [], p = $('#monthPanel');
+    S.months.forEach(function (mi) { if (!years[mi.y]) { years[mi.y] = []; order.push(mi.y); } years[mi.y].push(mi); });
+    var h = '<div class="mp-head"><h2>Months</h2><button type="button" class="gbtn" data-act="months-close" aria-label="Close months">' + I.x + '</button></div>';
+    order.forEach(function (y) {
+      h += '<section class="mp-year"><h3>' + y + '</h3><div class="mp-grid">';
+      years[y].forEach(function (mi) {
+        var st = S.monthStats(mi.key), fut = !st.tracked, now = t.slice(0, 7) === mi.key;
+        h += '<a class="mtile' + (route === mi.key ? ' on' : '') + (now ? ' now' : '') + (fut ? ' fut' : '') + '" href="#/' + mi.key + '"' + (route === mi.key ? ' aria-current="page"' : '') +
+          ' aria-label="' + mi.name + ' ' + mi.y + (fut ? ', not started' : ', ' + pct(st.progress) + ' done') + (now ? ', this month' : '') + '">' +
+          '<b>' + mi.short + '</b><span>' + (fut ? '–' : pct(st.progress)) + '</span><i class="bar"><i style="width:' + Math.round(st.progress * 100) + '%"></i></i></a>';
+      });
+      h += '</div></section>';
+    });
+    p.innerHTML = h;
+    placePanel();
+  }
+  function placePanel() {
+    var p = $('#monthPanel'), btn = $('#tabs .tab-months');
+    if (!p || p.hidden) return;
+    if (window.matchMedia('(max-width: 719px)').matches || !btn) { p.style.top = p.style.left = ''; return; }
+    var r = btn.getBoundingClientRect(), bar = $('.tabs').getBoundingClientRect();
+    p.style.top = Math.round(bar.bottom + 6) + 'px';
+    p.style.left = Math.round(Math.max(12, Math.min(r.left, window.innerWidth - p.offsetWidth - 12))) + 'px';
+  }
+  function setPanel(open) {
+    if (panelOpen === open) return;
+    panelOpen = open;
+    var p = $('#monthPanel');
+    p.hidden = !open;
+    document.body.classList.toggle('mp-open', open);
+    renderTabs();
+    if (open) { var f = p.querySelector('.mtile.on') || p.querySelector('.mtile.now') || p.querySelector('.mtile'); if (f) f.focus({ preventScroll: true }); }
+  }
+  window.addEventListener('scroll', placePanel, { passive: true });
+  window.addEventListener('resize', placePanel);
+
+  function openMore() {
+    var light = document.documentElement.dataset.theme === 'light';
+    var links = [['board', 'Board', 'Leaderboard and live feed'], ['quests', 'Quests', 'Real-life quests with friends'], ['awards', 'Awards', 'Every achievement and its XP'], ['guide', 'Guide', 'How everything works']];
+    openDlg('<h2>More</h2><nav class="more-list" aria-label="More pages">' + links.map(function (l) {
+      return '<a href="#/' + l[0] + '" data-close' + (route === l[0] ? ' aria-current="page" class="on"' : '') + '><b>' + l[1] + (l[0] === 'board' && HT.board ? HT.board.badge() : '') + '</b><span>' + l[2] + '</span></a>';
+    }).join('') + '</nav><div class="more-row"><button type="button" class="btn ghost" data-act="sync">' + I.cloud + '<span>' + esc($('#syncChip span') ? $('#syncChip span').textContent : 'Sync') + '</span></button>' +
+      '<button type="button" class="btn ghost" data-act="theme">' + (light ? I.moon : I.sun) + '<span>' + (light ? 'Dark theme' : 'Light theme') + '</span></button>' +
+      '<button type="button" class="btn ghost" data-act="menu">' + I.more + '<span>Backup</span></button></div>' +
+      '<div class="dfoot"><span></span><button class="btn ghost" data-close>Close</button></div>');
   }
 
   /* ================= dashboard ================= */
@@ -157,6 +238,7 @@
     return '<div class="page-head"><h1>Yearly dashboard</h1><p class="sub">Tracking ' +
       fmtDay(CFG.startDate, { month: 'short', day: 'numeric', year: 'numeric' }) + ' to ' + fmtDay(CFG.endDate, { month: 'short', day: 'numeric', year: 'numeric' }) + '</p></div>' +
       '<div class="hero">' + todayCard() + yearCard(o) + '</div>' +
+      (HT.gym ? HT.gym.dashCard() : '') +
       heatCard(stats) +
       '<section class="card"><div class="card-head"><h2>Habit progress and mindset by month</h2><div class="legend2"><span><i style="background:var(--c0)"></i>Habit progress</span><span><i style="background:var(--c3)"></i>Mindset score</span></div></div>' + chart + '</section>' +
       '<h2 class="sect">Months</h2>' + monthCards(stats);
@@ -321,7 +403,12 @@
 
     var empty = st.habits === 0 ? '<p class="empty">No habits yet. Add your first one below.</p>' : '';
     var first = st.mi.first > 1 ? ' from ' + mi.short + ' ' + st.mi.first : '';
-    return '<div class="mhead"><div><h1>' + mi.name + ' ' + mi.y + '</h1><p class="sub">' +
+    var idx = S.months.indexOf(mi), pm = S.months[idx - 1], nm = S.months[idx + 1];
+    function step(m, dir) {
+      return m ? '<a class="mstep" href="#/' + m.key + '" aria-label="' + (dir < 0 ? 'Previous' : 'Next') + ' month, ' + m.name + ' ' + m.y + '">' + (dir < 0 ? '‹' : '›') + '<span>' + m.short + '</span></a>'
+        : '<span class="mstep off" aria-hidden="true">' + (dir < 0 ? '‹' : '›') + '</span>';
+    }
+    return '<div class="mhead"><div><div class="mtitle">' + step(pm, -1) + '<h1>' + mi.name + ' ' + mi.y + '</h1>' + step(nm, 1) + '</div><p class="sub">' +
       (st.days.length) + ' days' + first + '. Tap a square to tick a habit off.</p></div>' +
       '<div class="kpis"><div class="kpi"><b>' + st.habits + '</b><span>Habits</span></div>' +
       '<div class="kpi"><b>' + st.completed + '</b><span>Done of ' + st.total + '</span></div>' +
@@ -338,16 +425,17 @@
   /* ================= guide ================= */
   function guideHTML() {
     var steps = [
-      ['Pick a month', 'Use the tabs at the top. The thin bar under each month shows how it is going.'],
+      ['Pick a month', 'Open the Months tab (Months in the bottom bar on a phone) to see every month at once. The bar under each month shows how it is going.'],
       ['List your habits', 'Type a habit and press Add habit. Rename one by clicking its name, or remove it with the bin. A new month starts with last month’s list.'],
       ['Tick them off each day', 'Tap a square. Today’s column is highlighted and future days stay locked. The bar under each habit name shows how consistent you have been, with a flame once you reach a streak.'],
       ['Log mood and motivation', 'Rate both from 1 to 10 under Mood and motivation. The charts below show how your mindset moves through the month and week by week.'],
       ['Log protein and workouts', 'Type your grams for each day under Protein and set the month’s goal. The Protein goal habit ticks itself when you reach it. On the Workout calendar, tap the days you trained and your gym habit is ticked for you.'],
-      ['Check the dashboard', 'The heatmap shows every day of the year. Click any day to jump to its month.'],
+      ['Log the gym', 'Open Gym and add a lift with its weight and reps, or a sport with its minutes, like an hour of basketball or pickleball. The muscles you used light up on the body map, each muscle climbs its own rank from Bronze to Iridescent, and the session adds XP to your level and ticks your gym habit.'],
+      ['Check the dashboard', 'The heatmap shows every day of the year. Click any day to jump to its month. Every month is grouped under the Months tab.'],
       ['Play with others', 'Join the Board to climb the leaderboard, see who just levelled up, and cheer with kudos. Post or join a Quest (a pickup game, a group run) and get the host to confirm you for bonus XP. Awards lists every achievement, like Buff Me Up for hitting your protein goal 7 days straight.'],
       ['Earn XP and climb the ranks', 'Every habit you finish pays XP, shown beside each quest in the side panel (or the bar at the bottom on a phone). Stay consistent to build a streak bonus. Skip too much and you lose XP, so your level and medal can drop. The Ranks tab has the full rules.']
     ];
-    var h = '<div class="page-head"><h1>Guide</h1><p class="sub">Eight steps, then keep showing up.</p></div><ol class="steps">';
+    var h = '<div class="page-head"><h1>Guide</h1><p class="sub">Nine steps, then keep showing up.</p></div><ol class="steps">';
     steps.forEach(function (s, i) { h += '<li><span class="sn">' + (i + 1) + '</span><div><h3>' + s[0] + '</h3><p>' + s[1] + '</p></div></li>'; });
     return h + '</ol><section class="card"><h2>How the scores work</h2><p class="muted">Habit progress is ticks completed divided by habits times days so far. Mindset score is the average of mood and motivation for the days you logged, out of 10. Track honestly, and let quiet progress compound over time.</p></section>';
   }
@@ -357,7 +445,7 @@
     dirty = false;
     var view = $('#view'), y = window.scrollY, sl = $$('.scroll', view).map(function (e) { return e.scrollLeft; });
     renderTabs();
-    view.innerHTML = route === 'dashboard' ? dashboardHTML() : route === 'ranks' ? HT.hud.ranksHTML() : SOCIAL[route] ? HT.board.pageHTML(route) : route === 'guide' ? guideHTML() : monthHTML(route);
+    view.innerHTML = route === 'dashboard' ? dashboardHTML() : route === 'gym' ? HT.gym.pageHTML() : route === 'ranks' ? HT.hud.ranksHTML() : SOCIAL[route] ? HT.board.pageHTML(route) : route === 'guide' ? guideHTML() : monthHTML(route);
     if (keep) {
       window.scrollTo(0, y);
       $$('.scroll', view).forEach(function (e, i) { if (sl[i] != null) e.scrollLeft = sl[i]; });
@@ -370,6 +458,7 @@
   var SOCIAL = { board: 1, quests: 1, awards: 1 };
   HT.rerender = function () { render(true); };
   HT.rerenderTabs = function () { renderTabs(); };
+  HT.markDirty = function () { dirty = true; };
 
   function syncScrollers() {
     var list = $$('.scroll[data-sync]'), lock = false;
@@ -391,19 +480,22 @@
       var visL = sc.scrollLeft + lock, visR = sc.scrollLeft + sc.clientWidth;
       if (left < visL || right > visR) sc.scrollLeft = Math.max(0, left - lock - c.offsetWidth * 3);
     });
-    var on = $('#tabs .tab.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+    var on = $('#tabs .tab.on'), bar = $('#tabs');
+    if (on && bar) bar.scrollLeft = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
   }
 
   function parseRoute() {
     var h = location.hash.replace(/^#\/?/, '');
-    if (h === 'guide' || h === 'dashboard' || h === 'ranks' || SOCIAL[h]) return h;
+    if (h === 'guide' || h === 'dashboard' || h === 'ranks' || h === 'gym' || SOCIAL[h]) return h;
     if (S.byKey[h]) return h;
     return 'dashboard';
   }
   function onRoute() {
     route = parseRoute();
     var t = S.today().slice(0, 7);
-    document.title = (route === 'dashboard' ? 'Dashboard' : route === 'ranks' ? 'Ranks' : route === 'board' ? 'Leaderboard' : route === 'quests' ? 'Quest board' : route === 'awards' ? 'Achievements' : route === 'guide' ? 'Guide' : S.byKey[route].name + ' ' + S.byKey[route].y) + ' · ' + CFG.title;
+    if (panelOpen) setPanel(false);
+    var dlg = $('#dlg'); if (dlg.open && dlg.querySelector('.more-list')) dlg.close();
+    document.title = (route === 'dashboard' ? 'Dashboard' : route === 'gym' ? 'Gym' : route === 'ranks' ? 'Ranks' : route === 'board' ? 'Leaderboard' : route === 'quests' ? 'Quest board' : route === 'awards' ? 'Achievements' : route === 'guide' ? 'Guide' : S.byKey[route].name + ' ' + S.byKey[route].y) + ' · ' + CFG.title;
     render(false);
     window.scrollTo(0, 0);
     focusToday();
@@ -411,10 +503,16 @@
 
   /* ================= events ================= */
   document.addEventListener('click', function (e) {
+    if (panelOpen && !e.target.closest('#monthPanel') && !e.target.closest('[data-act="months"]')) setPanel(false);
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && panelOpen) { setPanel(false); var b = $('#tabs .tab-months'); if (b && b.offsetParent) b.focus(); }
+  });
+  document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-act],[data-go],[data-close]');
     if (!t) return;
     if (t.dataset.go) { location.hash = '#/' + t.dataset.go; return; }
-    if (t.hasAttribute('data-close')) { $('#dlg').close(); return; }
+    if (t.hasAttribute('data-close')) { $('#dlg').close(); if (!t.dataset.act) return; }
     var a = t.dataset.act;
     if (a === 'tick') { S.toggle(t.dataset.key, t.dataset.h, Number(t.dataset.d)); render(true); }
     else if (a === 'scale') {
@@ -427,6 +525,10 @@
         S.removeHabit(t.dataset.key, t.dataset.h); render(true);
       }
     }
+    else if (a === 'months') setPanel(!panelOpen);
+    else if (a === 'months-close') setPanel(false);
+    else if (a === 'more') openMore();
+    else if (a === 'theme') { toggleTheme(); if ($('#dlg').open && $('#dlg').querySelector('.more-list')) openMore(); }
     else if (a === 'sync') openSync();
     else if (a === 'menu') openMenu();
     else if (a === 'export') doExport();
@@ -462,7 +564,7 @@
   document.addEventListener('focusout', function (e) {
     if (!dirty || pointerDown) return;
     var r = e.relatedTarget;
-    if (r && r.dataset && r.dataset.act === 'protein') return;
+    if (r && r.dataset && (r.dataset.act === 'protein' || r.dataset.act === 'gset' || r.dataset.act === 'gmin')) return;
     setTimeout(flush, 0);
   });
 
@@ -480,10 +582,11 @@
     }
   });
 
-  $('#themeBtn').addEventListener('click', function () {
+  function toggleTheme() {
     var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
     setTheme(next); try { localStorage.setItem('ht:theme', next); } catch (e) { /* ignore */ }
-  });
+  }
+  $('#themeBtn').addEventListener('click', toggleTheme);
   function setTheme(t) {
     document.documentElement.dataset.theme = t;
     $('#themeBtn').innerHTML = t === 'light' ? I.moon : I.sun;
@@ -535,7 +638,7 @@
     else if (!HT.cloud.enabled) txt = 'Saved on this device';
     else if (!user) txt = 'Sign in to sync';
     else txt = { saving: 'Saving…', synced: 'Synced', error: 'Sync paused', local: 'Synced' }[syncState] || 'Synced';
-    c.className = 'chip' + (user && syncState === 'synced' ? ' ok' : '') + (syncState === 'error' ? ' err' : '');
+    c.className = 'sync' + (user && syncState === 'synced' ? ' ok' : '') + (syncState === 'error' ? ' err' : '');
     c.innerHTML = I.cloud + '<span>' + txt + '</span>'; c.setAttribute('aria-label', txt + '. Open sync settings');
   }
   function openSync() {
@@ -610,7 +713,7 @@
     setTheme(saved || document.documentElement.dataset.theme || 'dark');
     $('#brandTitle').textContent = CFG.title;
 
-    if (HT.demo) { S.load('ht:v1:demo'); S.seedDemo(); $('#demoBanner').hidden = false; }
+    if (HT.demo) { S.load('ht:v1:demo'); S.seedDemo(); HT.gym.seedDemo(); $('#demoBanner').hidden = false; }
     else S.load('ht:v1:local');
 
     window.addEventListener('hashchange', onRoute);

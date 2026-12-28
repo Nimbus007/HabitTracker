@@ -9,7 +9,8 @@
   var HT = window.HT, S = HT.store, CFG = HT.config;
 
   var D = { dayXp: 60, perfectBonus: 20, checkinBonus: 8, qualify: 0.5, streakStep: 0.01, streakCap: 50,
-            decayBelow: 0.75, decayMax: 70, maxXp: 26000, curve: 1.8, maxBuffer: 500, questDayCap: 20 };
+            decayBelow: 0.75, decayMax: 70, maxXp: 26000, curve: 1.8, maxBuffer: 500, questDayCap: 20,
+            gymMinPerXp: 3, gymPrBonus: 5, gymDayCap: 30 };
   var C = {}, MAXL = 100;
   Object.keys(D).forEach(function (k) { C[k] = D[k]; });
   Object.keys(CFG.xp || {}).forEach(function (k) { if (k in D && typeof CFG.xp[k] === 'number' && isFinite(CFG.xp[k])) C[k] = CFG.xp[k]; });
@@ -52,6 +53,11 @@
     var total = 0, streak = 0, todayInfo = null;
     /* Bonus XP from achievements and quests (see ach.js), keyed by the date it was earned. */
     var bonus = HT.awards ? HT.awards.byDate() : {}, achBonus = HT.awards ? HT.awards.byDate('ach') : {}, usedBonus = {};
+    /* Gym log XP (see gym.js) lands on the day you trained, next to awards. */
+    var gymXp = HT.gym ? HT.gym.xpByDate() : {};
+    bonus = Object.assign({}, bonus);
+    Object.keys(gymXp).forEach(function (ds) { bonus[ds] = (bonus[ds] || 0) + gymXp[ds]; });
+    res.gymToday = gymXp[t] || 0;
     S.months.forEach(function (mi) {
       if (mi.key > last.slice(0, 7)) return;
       var habits = S.habitsOf(mi.key), m = S.raw(mi.key) || { checks: {}, mood: {}, motivation: {} };

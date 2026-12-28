@@ -54,7 +54,7 @@
     return h + '</div>';
   }
 
-  function questList(td) {
+  function questList(td, gymXp) {
     var h = '<ul class="quests">';
     td.habits.forEach(function (q) {
       var label = '<span class="qxp">' + (q.on ? '✓ ' : '+') + Math.round(q.xp) + '<small>XP</small></span>';
@@ -67,6 +67,8 @@
     });
     h += '<li class="quest bonus' + (td.done === td.n ? ' on' : '') + '"><span class="qbox"></span><span class="qname">⭐ Perfect day</span><span class="qxp">' + (td.done === td.n ? '✓ ' : '+') + C.perfectBonus + '<small>XP</small></span></li>';
     h += '<li class="quest bonus' + (td.checkin ? ' on' : '') + '"><span class="qbox"></span><span class="qname">📝 Log mood + motivation</span><span class="qxp">' + (td.checkin ? '✓ ' : '+') + C.checkinBonus + '<small>XP</small></span></li>';
+    h += '<li><button type="button" class="quest gymq' + (gymXp ? ' on' : '') + '" data-act="g-quick" title="Every set and every minute of sport pays XP, up to ' + C.gymDayCap + ' a day"><span class="qbox"></span><span class="qname">🏋️ Log a workout or sport</span><span class="qxp">' +
+      (gymXp ? '✓ ' + gymXp : 'up to ' + C.gymDayCap) + '<small>XP</small></span></button></li>';
     return h + '</ul>';
   }
 
@@ -93,7 +95,7 @@
       h += '<div class="hud-sec"><div class="hud-sec-h"><span class="px">TODAY\'S QUESTS</span><b>' + td.done + '/' + td.n + '</b></div>' +
         '<div class="hud-today"><span>' + sgn(td.gain) + ' XP <small>of ' + fmt(td.maxGain) + ' possible</small></span></div>' +
         xpBar(td.maxGain ? Math.min(1, td.gain / td.maxGain) : 0, null, 'today') +
-        '<p class="hud-hint ' + td.hint.tone + '">' + esc(td.hint.text) + '</p>' + questList(td) +
+        '<p class="hud-hint ' + td.hint.tone + '">' + esc(td.hint.text) + '</p>' + questList(td, X0.gymToday || 0) +
         '<p class="hud-note">Each habit is worth about ' + Math.round(td.perHabit) + ' XP right now. Add a habit and every quest is rebalanced.</p>' + (HT.board ? HT.board.hudLine() : '') + '</div>';
     } else {
       var t0 = S.today();
@@ -112,6 +114,12 @@
     return '<button type="button" class="hudbar" data-act="hud-open" style="--tier:' + X0.tier.p.mid + '" aria-label="Level ' + X0.level + ', ' + X0.tier.name + '. Open quests">' +
       medalHTML(X0.level, 'medal-sm', { stars: false }) + '<span class="hb-main"><span class="px">' + X0.tier.name.toUpperCase() + ' · LV ' + X0.level + '</span>' + xpBar(X0.nextPct, null, 'slim') + '</span>' +
       '<span class="hb-xp">' + (td ? sgn(td.gain) + '<small>XP today</small>' : fmt(X0.total) + '<small>XP</small>') + '</span></button>';
+  }
+
+  /* Phone header: medal and level, tap for the full panel. */
+  function chipHTML(X0) {
+    return '<button type="button" class="hudchip" data-act="hud-open" style="--tier:' + X0.tier.p.mid + '" aria-label="Level ' + X0.level + ', ' + X0.tier.name + '. Open level and quests">' +
+      medalHTML(X0.level, 'medal-xs', { stars: false }) + '<span class="px">LV ' + X0.level + '</span><i class="hc-bar"><b style="width:' + (X0.nextPct * 100).toFixed(1) + '%"></b></i></button>';
   }
 
   /* ---------- effects ---------- */
@@ -199,6 +207,7 @@
     var side = $('#hud'), keep = side ? side.scrollTop : 0;
     if (side) { side.innerHTML = panelHTML(cur); side.scrollTop = keep; }
     var bar = $('#hudBar'); if (bar) bar.innerHTML = barHTML(cur);
+    var chip = $('#hudChip'); if (chip) chip.innerHTML = chipHTML(cur);
     refreshDialog();
     document.body.style.setProperty('--tier', cur.tier.p.mid);
     if (pending && pending.before) reactions(pending.before, cur);
@@ -273,6 +282,7 @@
       '<li><b>Check-in.</b> +' + C.checkinBonus + ' XP for logging both mood and motivation, even on a bad day.</li>' +
       '<li><b>Streak bonus.</b> A day counts when you finish at least ' + pc(C.qualify) + ' of your habits. Each day in a row adds +' + (C.streakStep * 100) + '% to that day\'s XP, up to +' + (C.streakStep * C.streakCap * 100) + '% at ' + C.streakCap + ' days. Miss a day and it resets.</li>' +
       '<li><b>Decay.</b> When a day ends under ' + pc(C.decayBelow) + ' done, you lose XP: up to ' + C.decayMax + ' XP on a 0% day, less the closer you were. Your XP never goes below zero, but your level and medal can drop.</li>' +
+      '<li><b>Gym log.</b> Each set counts as 3 minutes of work, and every ' + C.gymMinPerXp + ' minutes of lifting, sport or cardio pays 1 XP, plus ' + C.gymPrBonus + ' XP for each new personal best weight, up to ' + C.gymDayCap + ' XP a day. Logging also ticks your gym habit. Muscles earn their own ranks on the Gym page.</li>' +
       '<li><b>New habits.</b> A habit you add this month only counts from the day you add it, so adding one never costs you XP for earlier days.</li>' +
       '<li><b>Level ' + X.maxLevel + '</b> needs ' + fmt(C.maxXp) + ' XP in total. Early levels come fast, later ones take longer. At max level you can bank up to ' + fmt(C.maxBuffer) + ' XP as a cushion.</li></ul></section>';
     return h;

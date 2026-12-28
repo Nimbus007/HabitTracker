@@ -43,7 +43,41 @@
   /* ---------- state + persistence ---------- */
   var state = { months: {} }, storeKey = 'ht:v1:local';
 
-  function emptyMonth() { return { checks: {}, mood: {}, motivation: {}, protein: {} }; }
+  function emptyMonth() { return { checks: {}, mood: {}, motivation: {}, protein: {}, gym: {} }; }
+
+  /* ---------- gym log entries (one list per day, stored inside the month) ----------
+     { id, ex, t: 's' (weights and reps) | 'm' (minutes), sets: [[kg, reps], ...], min,
+       name and mus: { p: [...], s: [...] } only for exercises you created yourself } */
+  var MUSCLE_IDS = ['shoulders', 'chest', 'back', 'biceps', 'triceps', 'forearms', 'core', 'glutes', 'thighs', 'calves'];
+  function musList(a) {
+    var out = [];
+    (Array.isArray(a) ? a : []).forEach(function (x) { x = String(x); if (MUSCLE_IDS.indexOf(x) >= 0 && out.indexOf(x) < 0) out.push(x); });
+    return out;
+  }
+  function numOrNull(v, max, step) {
+    if (v === null || v === undefined || v === '') return null;
+    v = Number(v); if (!isFinite(v) || v < 0) return null;
+    v = Math.round(v / step) * step; return Math.min(max, v);
+  }
+  function cleanEntry(e) {
+    if (!e || !e.id || !e.ex) return null;
+    var c = { id: String(e.id).slice(0, 24), ex: String(e.ex).slice(0, 40), t: e.t === 'm' ? 'm' : 's' };
+    if (/^c_/.test(c.ex)) {
+      c.name = String(e.name || 'My exercise').slice(0, 40);
+      var p = musList(e.mus && e.mus.p), s = musList(e.mus && e.mus.s).filter(function (x) { return p.indexOf(x) < 0; });
+      if (!p.length) p = ['core'];
+      c.mus = { p: p, s: s };
+    }
+    if (c.t === 's') {
+      c.sets = (Array.isArray(e.sets) ? e.sets : []).slice(0, 30).map(function (st) {
+        st = Array.isArray(st) ? st : [];
+        return [numOrNull(st[0], 999.5, 0.5), numOrNull(st[1], 999, 1)];
+      });
+    } else {
+      c.min = numOrNull(e.min, 600, 1) || 0;
+    }
+    return c;
+  }
 
   function normalize(data) {
     var m = emptyMonth();
@@ -68,6 +102,11 @@
       var v = Math.round(Number(data.protein[d])); if (v >= 1 && v <= 999) m.protein[d] = v;
     });
     var pg = Math.round(Number(data.proteinGoal)); if (pg >= 1 && pg <= 999) m.proteinGoal = pg;
+    Object.keys(data.gym || {}).forEach(function (d) {
+      var n = Number(d); if (!(n >= 1 && n <= 31)) return;
+      var list = (Array.isArray(data.gym[d]) ? data.gym[d] : []).slice(0, 40).map(cleanEntry).filter(Boolean);
+      if (list.length) m.gym[n] = list;
+    });
     m.updated = Number(data.updated) || 0;
     return m;
   }
@@ -143,6 +182,7 @@
     var m = state.months[key];
     if (!m) m = state.months[key] = emptyMonth();
     if (!m.protein) m.protein = {};
+    if (!m.gym) m.gym = {};
     m.habits = resolve(m.habits || baseHabits(key));
     m.updated = Date.now();
     return m;
@@ -220,6 +260,39 @@
     for (var d = 1; d <= 31; d++) syncProtein(m, d);
     commit(key);
     return true;
+  }
+
+  /* ---------- gym log ---------- */
+  function gymList(key, d) { var m = state.months[key]; return (m && m.gym && m.gym[d]) || []; }
+  /* Logging any activity ticks the linked "Gym or movement" habit for that day. */
+  function tickGym(m, key, d) {
+    if (ymd(byKey[key].y, byKey[key].m, d) > today()) return;
+    var h = findKind(m.habits, 'gym'); if (!h) return;
+    var a = m.checks[h.id] || (m.checks[h.id] = []);
+    if (a.indexOf(d) < 0) a.push(d);
+  }
+  function gymAdd(key, d, entry) {
+    var e = cleanEntry(entry); if (!e) return null;
+    var m = touch(key), list = m.gym[d] || (m.gym[d] = []);
+    if (list.length >= 40) return null;
+    list.push(e); tickGym(m, key, d);
+    commit(key);
+    return e;
+  }
+  function gymEdit(key, d, id, fn) {
+    var m = touch(key), list = m.gym[d] || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) {
+      fn(list[i]);
+      var c = cleanEntry(list[i]); if (c) list[i] = c;
+      commit(key); return true;
+    }
+    return false;
+  }
+  function gymRemove(key, d, id) {
+    var m = touch(key), list = m.gym[d] || [];
+    m.gym[d] = list.filter(function (e) { return e.id !== id; });
+    if (!m.gym[d].length) delete m.gym[d];
+    commit(key);
   }
 
   /* ---------- maths ---------- */
@@ -357,7 +430,7 @@
     months.forEach(function (mi, mIdx) {
       var m = state.months[mi.key] = {
         habits: base.map(function (h) { var c = { id: h.id, name: h.name }; if (h.kind) c.kind = h.kind; return c; }),
-        checks: {}, mood: {}, motivation: {}, protein: {}, proteinGoal: 140, updated: 1
+        checks: {}, mood: {}, motivation: {}, protein: {}, gym: {}, proteinGoal: 140, updated: 1
       };
       activeDays(mi).forEach(function (d) {
         if (ymd(mi.y, mi.m, d) > t) return;
@@ -383,6 +456,7 @@
     hasData: function () { return Object.keys(state.months).length > 0; },
     habitsOf: habitsOf, isChecked: isChecked, getScore: getScore,
     getProtein: getProtein, setProtein: setProtein, setProteinGoal: setProteinGoal, proteinGoalOf: proteinGoalOf,
+    MUSCLE_IDS: MUSCLE_IDS, gymList: gymList, gymAdd: gymAdd, gymEdit: gymEdit, gymRemove: gymRemove,
     toggle: toggle, setScore: setScore, addHabit: addHabit, renameHabit: renameHabit, removeHabit: removeHabit,
     monthStats: monthStats, overall: overall,
     exportData: exportData, importData: importData, seedDemo: seedDemo

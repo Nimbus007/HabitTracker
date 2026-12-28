@@ -38,6 +38,9 @@ HT.config = {
     curve: 1.8,         // higher = later levels cost more
     maxBuffer: 500,     // XP you can bank above level 100 as a cushion
     questDayCap: 20,    // most XP quests can pay you in one day (achievements are not capped)
+    gymMinPerXp: 3,     // gym log: 1 XP for every 3 minutes of activity (each set counts as 3 minutes)
+    gymPrBonus: 5,      // gym log: extra XP for each new personal best weight
+    gymDayCap: 30,      // gym log: most XP your workouts can pay in one day
     sound: false,       // 8-bit sound effects (also a toggle in the side panel)
     medalImageDir: ''   // optional: folder with herald.png, guardian.png ... immortal.png
   },
