@@ -62,18 +62,32 @@
     }, function (err) { status('error', err); });
   }
 
+  /* Writes wait 0.7 s so a burst of taps becomes one write. Leaving or hiding the page
+     sends anything still waiting straight away. */
+  var pending = {};
   function push(uid, key, data) {
     if (!fb || !uid) return;
     clearTimeout(timers[key]);
+    pending[key] = { uid: uid, data: data };
     status('saving');
-    timers[key] = setTimeout(async function () {
-      try {
-        var doc = HT.store && HT.store.toCloud ? HT.store.toCloud(data) : JSON.parse(JSON.stringify(data));
-        await fb.fs.setDoc(fb.fs.doc(db, 'users', uid, 'months', key), doc);
-        status('synced');
-      } catch (e) { status('error', e); }
-    }, 700);
+    timers[key] = setTimeout(function () { write(key); }, 700);
   }
+  async function write(key) {
+    clearTimeout(timers[key]);
+    var p = pending[key]; delete pending[key];
+    if (!p) return;
+    try {
+      var doc = HT.store.toCloud(p.data);
+      await fb.fs.setDoc(fb.fs.doc(db, 'users', p.uid, 'months', key), doc);
+      if (!Object.keys(pending).length) status('synced');
+    } catch (e) { status('error', e); }
+  }
+  function flush() {
+    if (HT.beforeFlush) HT.beforeFlush();
+    Object.keys(pending).forEach(write);
+  }
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
 
   /* social.js talks to Firestore through this (null until the SDK has loaded) */
   function api() { return fb && db ? { fs: fb.fs, db: db } : null; }

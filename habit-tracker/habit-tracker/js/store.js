@@ -78,8 +78,10 @@
     } else {
       c.min = numOrNull(e.min, 600, 1) || 0;
     }
+    var u = Math.round(Number(e.u)); if (u > 0) c.u = u;   /* when this entry was last changed */
     return c;
   }
+  function byId(a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; }
 
   function normalize(data) {
     var m = emptyMonth();
@@ -106,9 +108,10 @@
     var pg = Math.round(Number(data.proteinGoal)); if (pg >= 1 && pg <= 999) m.proteinGoal = pg;
     Object.keys(data.gym || {}).forEach(function (d) {
       var n = Number(d); if (!(n >= 1 && n <= 31)) return;
-      var list = (Array.isArray(data.gym[d]) ? data.gym[d] : []).slice(0, 40).map(cleanEntry).filter(Boolean);
+      var list = (Array.isArray(data.gym[d]) ? data.gym[d] : []).slice(0, 40).map(cleanEntry).filter(Boolean).sort(byId);
       if (list.length) m.gym[n] = list;
     });
+    var del = cleanDel(data.gymDel); if (del) m.gymDel = del;
     m.updated = Number(data.updated) || 0;
     return m;
   }
@@ -134,14 +137,53 @@
     if (HT.onCommit && !HT.demo) HT.onCommit(key, state.months[key]);
   }
 
-  /* Merge another copy of a month (cloud or other device): newest edit wins. */
+  /* Deleted gym entries are remembered (id: when) so a stale copy cannot bring them back. */
+  function cleanDel(d) {
+    var ids = Object.keys(d || {}).filter(function (id) { return Number(d[id]) > 0; })
+      .sort(function (a, b) { return d[b] - d[a]; }).slice(0, 300);
+    if (!ids.length) return null;
+    var o = {}; ids.forEach(function (id) { o[String(id).slice(0, 24)] = Math.round(Number(d[id])); }); return o;
+  }
+  function filled(e) { return (e.sets || []).reduce(function (n, s) { return n + (s[0] != null) + (s[1] != null); }, 0) + (e.min ? 1 : 0); }
+  /* Which copy of one entry to keep: the most recent edit, the same answer on every device. */
+  function pick(a, b) {
+    if ((a.u || 0) !== (b.u || 0)) return (a.u || 0) > (b.u || 0) ? a : b;
+    if (filled(a) !== filled(b)) return filled(a) > filled(b) ? a : b;
+    return JSON.stringify(a) >= JSON.stringify(b) ? a : b;
+  }
+  /* Gym logs merge entry by entry, so a device with an old copy of the month cannot wipe
+     workouts logged elsewhere. Everything else in a month: the newest edit wins. */
+  function mergeGym(a, b) {
+    var del = {}, out = {}, days = {};
+    [a.gymDel, b.gymDel].forEach(function (d) { Object.keys(d || {}).forEach(function (id) { del[id] = Math.max(del[id] || 0, d[id]); }); });
+    [a.gym, b.gym].forEach(function (g) { Object.keys(g || {}).forEach(function (d) { days[d] = 1; }); });
+    Object.keys(days).forEach(function (d) {
+      var by = {};
+      [a, b].forEach(function (m) { ((m.gym || {})[d] || []).forEach(function (e) { by[e.id] = by[e.id] ? pick(by[e.id], e) : e; }); });
+      var list = Object.keys(by).map(function (k) { return by[k]; })
+        .filter(function (e) { return !(del[e.id] >= (e.u || 0)); }).sort(byId);
+      if (list.length) out[d] = list;
+    });
+    return { gym: out, del: cleanDel(del) };
+  }
+  function gymSig(m) { return JSON.stringify([m.gym || {}, m.gymDel || null]); }
+
+  /* Merge another copy of a month (cloud, another tab or device). Returns false (nothing new),
+     true (taken in), or 'push' (the merged month has workouts the other copy lacks: send it back). */
   function mergeRemote(key, data) {
     if (!byKey[key] || !data) return false;
-    var l = state.months[key];
-    if (l && (l.updated || 0) >= (data.updated || 0)) return false;
-    state.months[key] = normalize(data);
+    var l = state.months[key], r = normalize(data);
+    if (!l) { state.months[key] = r; save(); return true; }
+    var newer = (data.updated || 0) > (l.updated || 0), g = mergeGym(l, r);
+    var merged = { gym: g.gym, gymDel: g.del }, sig = gymSig(merged), back = sig !== gymSig(r);
+    if (!newer && sig === gymSig(l)) return false;
+    if (newer) state.months[key] = r;
+    var m = state.months[key];
+    m.gym = g.gym;
+    if (g.del) m.gymDel = g.del; else delete m.gymDel;
+    if (back) m.updated = Math.max(Date.now(), (data.updated || 0) + 1, (l.updated || 0) + 1);
     save();
-    return true;
+    return back ? 'push' : true;
   }
   function absorb(otherKey) {
     var o; try { o = JSON.parse(localStorage.getItem(otherKey)); } catch (e) { return; }
@@ -264,6 +306,19 @@
     return true;
   }
 
+  /* Another tab on this device saved: take in its changes instead of overwriting them later. */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key !== storeKey || !ev.newValue || HT.demo) return;
+    var o; try { o = JSON.parse(ev.newValue); } catch (e) { return; }
+    var changed = false;
+    Object.keys((o && o.months) || {}).forEach(function (k) {
+      var r = mergeRemote(k, o.months[k]);
+      if (r) changed = true;
+      if (r === 'push' && HT.onMergedPush) HT.onMergedPush(k);
+    });
+    if (changed && HT.rerender) HT.rerender();
+  });
+
   /* The copy of a month that goes to Firestore: sets become { w, r } maps. */
   function toCloud(data) {
     var c = JSON.parse(JSON.stringify(data));
@@ -286,6 +341,7 @@
   }
   function gymAdd(key, d, entry) {
     var e = cleanEntry(entry); if (!e) return null;
+    e.u = Date.now();
     var m = touch(key), list = m.gym[d] || (m.gym[d] = []);
     if (list.length >= 40) return null;
     list.push(e); tickGym(m, key, d);
@@ -296,6 +352,7 @@
     var m = touch(key), list = m.gym[d] || [];
     for (var i = 0; i < list.length; i++) if (list[i].id === id) {
       fn(list[i]);
+      list[i].u = Date.now();
       var c = cleanEntry(list[i]); if (c) list[i] = c;
       commit(key); return true;
     }
@@ -303,6 +360,7 @@
   }
   function gymRemove(key, d, id) {
     var m = touch(key), list = m.gym[d] || [];
+    var del = m.gymDel || {}; del[id] = Date.now(); m.gymDel = cleanDel(del);
     m.gym[d] = list.filter(function (e) { return e.id !== id; });
     if (!m.gym[d].length) delete m.gym[d];
     commit(key);

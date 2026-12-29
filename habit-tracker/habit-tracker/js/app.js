@@ -680,6 +680,7 @@
 
   HT.onSyncStatus = function (s) { syncState = s; updateChip(); };
   HT.onCommit = function (key, data) { if (user) HT.cloud.push(user.uid, key, data); };
+  HT.onMergedPush = function (key) { if (user) HT.cloud.push(user.uid, key, S.raw(key)); };
 
   function onUser(u) {
     HT.user = u; HT.social.setUser(u);
@@ -696,7 +697,12 @@
   }
   function onDocs(docs) {
     var remote = {}, changed = false;
-    docs.forEach(function (d) { remote[d.key] = d.data; if (S.mergeRemote(d.key, d.data)) changed = true; });
+    docs.forEach(function (d) {
+      remote[d.key] = d.data;
+      var r = S.mergeRemote(d.key, d.data);
+      if (r) changed = true;
+      if (r === 'push') HT.onMergedPush(d.key);
+    });
     if (firstSnap) {
       firstSnap = false;
       S.keys().forEach(function (k) {

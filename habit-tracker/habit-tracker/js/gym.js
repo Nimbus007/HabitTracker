@@ -677,19 +677,44 @@
     else if (a === 'g-mus') { G.mus = G.mus === t.dataset.m ? null : t.dataset.m; HT.rerender(); }
   });
 
-  document.addEventListener('change', function (ev) {
-    var t = ev.target, a = t.dataset && t.dataset.act;
+  /* Weights, reps and minutes save while you type (0.4 s after the last key), again when
+     you leave the box, and right away if the page is closed or hidden. */
+  var typing = { el: null, timer: 0 };
+  function saveInput(t) {
+    if (typing.el === t) { clearTimeout(typing.timer); typing.el = null; }
+    var a = t.dataset.act, key = t.dataset.key, d = Number(t.dataset.d), id = t.dataset.id;
+    if (!S.gymList(key, d).some(function (e) { return e.id === id; })) return;
     if (a === 'gset') {
       var i = Number(t.dataset.i), f = Number(t.dataset.f), v = t.value === '' ? null : Number(t.value);
-      S.gymEdit(t.dataset.key, Number(t.dataset.d), t.dataset.id, function (e) { if (e.sets[i]) e.sets[i][f] = v; });
-      if (HT.markDirty) HT.markDirty();
-    } else if (a === 'gmin') {
-      S.gymEdit(t.dataset.key, Number(t.dataset.d), t.dataset.id, function (e) { e.min = t.value === '' ? 0 : Number(t.value); });
-      if (HT.markDirty) HT.markDirty();
-    } else if (a === 'g-ex') { G.ex = t.value; HT.rerender(); }
+      var cur = S.gymList(key, d).filter(function (e) { return e.id === id; })[0];
+      if (cur && cur.sets[i] && cur.sets[i][f] === v) return;
+      S.gymEdit(key, d, id, function (e) { if (e.sets[i]) e.sets[i][f] = v; });
+    } else {
+      var mins = t.value === '' ? 0 : Number(t.value);
+      S.gymEdit(key, d, id, function (e) { e.min = mins; });
+    }
+    if (HT.markDirty) HT.markDirty();
+  }
+  function flushInput() { if (typing.el) saveInput(typing.el); }
+  HT.beforeFlush = flushInput;
+  window.addEventListener('pagehide', flushInput);
+
+  document.addEventListener('change', function (ev) {
+    var t = ev.target, a = t.dataset && t.dataset.act;
+    if (a === 'gset' || a === 'gmin') saveInput(t);
+    else if (a === 'g-ex') { G.ex = t.value; HT.rerender(); }
   });
 
-  document.addEventListener('input', function (ev) { if (ev.target.id === 'gQ') filterLib(); });
+  document.addEventListener('input', function (ev) {
+    var t = ev.target, a = t.dataset && t.dataset.act;
+    if (t.id === 'gQ') filterLib();
+    else if (a === 'gset' || a === 'gmin') {
+      if (typing.el && typing.el !== t) saveInput(typing.el);
+      clearTimeout(typing.timer);
+      typing.el = t;
+      typing.timer = setTimeout(function () { saveInput(t); }, 400);
+    }
+  });
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' && ev.target.classList && ev.target.classList.contains('gnum')) ev.target.blur();
     if (ev.key === 'Enter' && ev.target.id === 'gQ') {
