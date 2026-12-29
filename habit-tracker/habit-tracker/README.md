@@ -113,6 +113,10 @@ Open the **Gym** tab (or tap **+** on a phone).
 
 Gym entries are stored inside each month, so they sync through Firebase and go into backups with no change to your Firestore rules.
 
+**How gym sync stays safe across devices.** Weights, reps and minutes save while you type, and anything waiting is sent the moment you close or hide the page. Each gym entry carries the time it was last changed, and deleted entries are remembered, so gym logs merge entry by entry: a phone with an old copy of the month can tick a habit without wiping workouts logged on your laptop, and whichever device has the newer workout sends it back. Two tabs on the same device also stay in step. Sets are stored as `{ "w": kg, "r": reps }` in Firestore because it cannot hold a list inside a list.
+
+**After you change any file, bump the version stamp.** Every `css/` and `js/` link in `index.html` ends in `?v=20261229`. Change that number everywhere (for example to today's date) whenever you upload new files. Browsers then load the whole new set at once instead of mixing old and new files, which GitHub Pages' 10-minute cache can otherwise cause.
+
 ## Level system
 
 Level 1 to 100, eight medals (Herald, Guardian, Crusader, Archon, Legend, Ancient, Divine, Immortal) with 1 to 5 stars inside each rank. The side panel (a bar at the bottom on phones, tap it to open) shows your medal, XP bar, streak bonus, and **today's quests** with the XP each habit is worth. You can tick habits straight from it. The **Ranks** tab has the medal ladder, a level-by-month chart and a 14 day XP log.
@@ -202,10 +206,10 @@ Each month is one Firestore document at `users/{uid}/months/{yyyy-mm}`:
   "motivation": { "1": 7 },
   "protein":    { "1": 142, "2": 118 },
   "proteinGoal": 140,
-  "gym":        { "1": [{ "id": "e1", "ex": "bench", "t": "s", "sets": [[60, 8], [62.5, 6]] },
+  "gym":        { "1": [{ "id": "e1", "ex": "bench", "t": "s", "sets": [{ "w": 60, "r": 8 }, { "w": 62.5, "r": 6 }] },
                         { "id": "e2", "ex": "basketball", "t": "m", "min": 60 },
                         { "id": "e3", "ex": "c_sled_push", "t": "s", "name": "Sled push",
-                          "mus": { "p": ["thighs"], "s": ["calves"] }, "sets": [[40, 20]] }] },
+                          "mus": { "p": ["thighs"], "s": ["calves"] }, "sets": [{ "w": 40, "r": 20 }] }] },
   "updated":    1767225600000
 }
 ```
