@@ -69,9 +69,11 @@
       c.mus = { p: p, s: s };
     }
     if (c.t === 's') {
+      /* In the app a set is [kg, reps]. Firestore cannot store a list inside a list, so the
+         cloud copy uses { w: kg, r: reps } (see toCloud). Both shapes are read here. */
       c.sets = (Array.isArray(e.sets) ? e.sets : []).slice(0, 30).map(function (st) {
-        st = Array.isArray(st) ? st : [];
-        return [numOrNull(st[0], 999.5, 0.5), numOrNull(st[1], 999, 1)];
+        var w = Array.isArray(st) ? st[0] : st && st.w, r = Array.isArray(st) ? st[1] : st && st.r;
+        return [numOrNull(w, 999.5, 0.5), numOrNull(r, 999, 1)];
       });
     } else {
       c.min = numOrNull(e.min, 600, 1) || 0;
@@ -260,6 +262,17 @@
     for (var d = 1; d <= 31; d++) syncProtein(m, d);
     commit(key);
     return true;
+  }
+
+  /* The copy of a month that goes to Firestore: sets become { w, r } maps. */
+  function toCloud(data) {
+    var c = JSON.parse(JSON.stringify(data));
+    Object.keys(c.gym || {}).forEach(function (d) {
+      (c.gym[d] || []).forEach(function (e) {
+        if (Array.isArray(e.sets)) e.sets = e.sets.map(function (st) { return Array.isArray(st) ? { w: st[0], r: st[1] } : st; });
+      });
+    });
+    return c;
   }
 
   /* ---------- gym log ---------- */
@@ -456,7 +469,7 @@
     hasData: function () { return Object.keys(state.months).length > 0; },
     habitsOf: habitsOf, isChecked: isChecked, getScore: getScore,
     getProtein: getProtein, setProtein: setProtein, setProteinGoal: setProteinGoal, proteinGoalOf: proteinGoalOf,
-    MUSCLE_IDS: MUSCLE_IDS, gymList: gymList, gymAdd: gymAdd, gymEdit: gymEdit, gymRemove: gymRemove,
+    MUSCLE_IDS: MUSCLE_IDS, toCloud: toCloud, gymList: gymList, gymAdd: gymAdd, gymEdit: gymEdit, gymRemove: gymRemove,
     toggle: toggle, setScore: setScore, addHabit: addHabit, renameHabit: renameHabit, removeHabit: removeHabit,
     monthStats: monthStats, overall: overall,
     exportData: exportData, importData: importData, seedDemo: seedDemo

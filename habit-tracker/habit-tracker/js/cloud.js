@@ -68,7 +68,8 @@
     status('saving');
     timers[key] = setTimeout(async function () {
       try {
-        await fb.fs.setDoc(fb.fs.doc(db, 'users', uid, 'months', key), JSON.parse(JSON.stringify(data)));
+        var doc = HT.store && HT.store.toCloud ? HT.store.toCloud(data) : JSON.parse(JSON.stringify(data));
+        await fb.fs.setDoc(fb.fs.doc(db, 'users', uid, 'months', key), doc);
         status('synced');
       } catch (e) { status('error', e); }
     }, 700);
