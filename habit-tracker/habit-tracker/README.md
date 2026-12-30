@@ -21,7 +21,7 @@ js/ach.js           54 achievements and the XP awards ledger
 js/social.js        leaderboard profiles, live feed, kudos, quests (Firestore)
 js/board.js         Board, Quests and Awards pages, bottom-left notifications
 js/demo-social.js   fake backend and bot players for ?demo=1
-js/gym.js           gym log: exercise library, muscle map, radar chart, muscle ranks, lift progress
+js/gym.js            gym log: exercise library, lightweight body map (height and weight aware, rank colours), radar chart, muscle ranks, lift progress
 js/cloud.js         optional Firebase sync
 js/charts.js        small SVG charts
 js/app.js           the interface
