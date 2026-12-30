@@ -173,13 +173,31 @@
 .hv { font-size: 12.5px; font-weight: 800; color: var(--xp-up); white-space: nowrap; }
 
 /* ----- dashboard card ----- */
-.gdash { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: center; }
+.gdash { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: center; }
 .gd-map { display: block; text-decoration: none; }
 .gd-txt { display: grid; gap: 10px; justify-items: start; }
 .gd-txt h2 { font-size: 18px; }
 .gd-txt .muted { font-size: 13.5px; max-width: 52ch; }
 .gd-rank { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .gd-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+/* ----- 3D body (Human Atlas) ----- */
+.atlas-slot { position: relative; width: 100%; height: 480px; border-radius: 16px; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--panel-2) 80%, var(--body-base)), var(--body-base) 78%); }
+.atlas-slot.dash { height: 250px; }
+.atlas-load { font-size: 12px; font-weight: 600; color: var(--faint); }
+#atlasLayer { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 5; }
+#atlasLayer iframe { position: absolute; display: none; border: 0; border-radius: 16px; background: transparent; }
+.atlas-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 10px 0 12px; }
+.gspin { border: 0; border-radius: 999px; padding: 6px 12px; font: 700 12px var(--font); color: var(--muted); background: var(--panel-2); cursor: pointer; }
+.gspin:hover { color: var(--text); }
+.gspin.on { color: var(--text); background: color-mix(in srgb, var(--heat) 22%, var(--panel-2)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--heat) 60%, transparent); }
+.mgs { display: flex; flex-wrap: wrap; gap: 6px; }
+.mgc { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 999px; padding: 6px 11px 6px 9px; cursor: pointer;
+  font: 600 12.5px var(--font); color: var(--muted); background: var(--panel-2); }
+.mgc i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.mgc:hover { color: var(--text); }
+.mgc.on { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--text); }
 
 /* ----- add dialog ----- */
 dialog.wide { width: min(640px, calc(100vw - 24px)); }
@@ -237,6 +255,8 @@ dialog.wide { width: min(640px, calc(100vw - 24px)); }
   .wd b { font-size: 15px; }
   .gdash { grid-template-columns: 116px minmax(0, 1fr); gap: 14px; }
   .bodies.mini .body { max-height: 120px; }
+  .atlas-slot { height: 400px; }
+  .atlas-slot.dash { height: 200px; }
   .gd-txt h2 { font-size: 16px; }
   .gboxes { grid-template-columns: 1fr 1fr; }
   .hlist button { grid-template-columns: 40px minmax(0, 1fr); }
