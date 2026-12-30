@@ -220,7 +220,7 @@
 
   /* ================= state ================= */
   var MODES = [['rank', 'Ranks'], ['today', 'Today'], ['7', '7 days'], ['30', '30 days']];
-  var G = { day: null, mode: 'rank', ex: null, mus: null };
+  var G = { day: null, mode: 'rank', ex: null, mus: null, spin: false };
 
   function lastDay() { var t = S.today(); return t > CFG.endDate ? CFG.endDate : t; }
   function clampDay(ds) {
@@ -312,6 +312,106 @@
       '<figure>' + figure(FRONT, p.fill, p.tip, { sel: opts.sel, click: opts.click, label: 'Front of the body' }) + (opts.mini ? '' : '<figcaption>Front</figcaption>') + '</figure>' +
       '<figure>' + figure(BACK, p.fill, p.tip, { sel: opts.sel, click: opts.click, label: 'Back of the body' }) + (opts.mini ? '' : '<figcaption>Back</figcaption>') + '</figure></div>';
   }
+
+  /* ================= 3D body (Human Atlas) =================
+     A real 3D anatomy model you can drag to spin 360 degrees. It is an embedded viewer from
+     the Human Atlas project, so it can't be recoloured per muscle. Instead the muscles you
+     have trained are the ones selected (lit up) and the rest fade back. Pick a group in the
+     chips under the model to light up just that one. Add ?flat=1 to the page address to get
+     the old flat drawings back (handy offline).
+
+     Your page rebuilds itself on every tick, which would reload a heavy 3D viewer each time.
+     So the viewers live in one persistent layer on top of the page and are simply moved over
+     an empty "slot" that the Gym and Dashboard pages leave for them. */
+  var FLAT = /[?&]flat=1/.test(location.search);
+  var ATLAS = 'https://ctzurcanu.github.io/human-atlas/';
+  var ATLAS_HIDE = 'deep-muscles,deepest-muscles';   /* layers kept out of view so you see the surface muscles */
+  /* Which Atlas structures make up each of your ten muscle groups (all checked against the Atlas). */
+  var ATLAS_IDS = {
+    shoulders: ['ZA:collection:Deltoid muscle'],
+    chest:     ['ZA:collection:Pectoralis major muscle'],
+    back:      ['O3M:Latissimus dorsi.l', 'O3M:Latissimus dorsi.r', 'ZA:collection:Trapezius muscle'],
+    biceps:    ['TA98MAJORMUSCLE:A04.6.02.013'],
+    triceps:   ['TA98MAJORMUSCLE:A04.6.02.019'],
+    forearms:  ['ZA:Brachioradialis muscle.l', 'ZA:Brachioradialis muscle.r', 'ZA:Flexor carpi radialis.l', 'ZA:Flexor carpi radialis.r'],
+    core:      ['DMTMGROUP:A04.5.01.001'],
+    glutes:    ['ZA:Gluteus maximus muscle.l', 'ZA:Gluteus maximus muscle.r'],
+    thighs:    ['TA98MAJORMUSCLE:A04.7.02.017', 'TA98MAJORMUSCLE:A04.7.02.032'],
+    calves:    ['TA98MAJORMUSCLE:A04.7.02.044']
+  };
+
+  function qp(s) { return encodeURIComponent(s).replace(/%20/g, '+'); }
+  function atlasURL(groups, o) {
+    var q = ['model=male-ta98', 'view=' + (o.view || 'front')];
+    groups.forEach(function (g) { (ATLAS_IDS[g] || []).forEach(function (id) { q.push('select=' + qp(id)); }); });
+    q.push('layers=muscular', 'context=' + (groups.length ? '0.3' : '0.18'), 'skin=0', 'region=all', 'depth=' + qp(ATLAS_HIDE));
+    if (o.spin) q.push('rotate=1');
+    q.push('labels=0', 'embed=1', 'ui=' + (o.ui || ''));
+    return ATLAS + '?' + q.join('&');
+  }
+  /* The groups that have been trained in this view: they are the ones that light up. */
+  function lit(p) { return MUSCLES.filter(function (m) { return (p.vals[m.id] || 0) > 0; }).map(function (m) { return m.id; }); }
+
+  function viewerHTML(res, mode, sel) {
+    var p = painter(res, mode), groups = sel ? [sel] : lit(p);
+    var url = atlasURL(groups, { view: 'front', spin: G.spin, ui: 'camera' });
+    var chips = MUSCLES.map(function (m) {
+      var dot = mode === 'rank' ? tierCss(res.ranks[m.id].tier) : p.fill(m.id), on = sel === m.id;
+      return '<button type="button" class="mgc' + (on ? ' on' : '') + '" data-act="g-mus" data-m="' + m.id + '" aria-pressed="' + on + '">' +
+        '<i style="background:' + dot + '"></i>' + m.name + '</button>';
+    }).join('');
+    return '<div class="atlas-slot" data-atlas="gym" data-src="' + esc(url) + '" role="group" aria-label="3D muscle model. Drag to rotate it."><span class="atlas-load">Loading 3D model…</span></div>' +
+      '<div class="atlas-bar"><span class="muted small">Drag to spin it 360°. Scroll or pinch to zoom.' + (groups.length ? '' : ' Nothing trained in this range yet.') + '</span>' +
+      '<button type="button" class="gspin' + (G.spin ? ' on' : '') + '" data-act="g-spin" aria-pressed="' + !!G.spin + '">Auto-rotate</button></div>' +
+      '<div class="mgs" role="group" aria-label="Muscle groups">' + chips + '</div>';
+  }
+  function dashViewerHTML(res) {
+    var url = atlasURL(lit(painter(res, '7')), { view: 'front', spin: true, ui: '' });
+    return '<div class="atlas-slot dash" data-atlas="dash" data-src="' + esc(url) + '" role="group" aria-label="3D muscle model. Drag to rotate it."><span class="atlas-load">Loading…</span></div>';
+  }
+
+  /* The persistent layer: one iframe per viewer, moved over its slot after every render. */
+  var layer = null, frames = {}, syncSoon = 0;
+  function syncAtlas() {
+    syncSoon = 0;
+    if (!layer) { layer = document.createElement('div'); layer.id = 'atlasLayer'; document.body.appendChild(layer); }
+    var seen = {};
+    $$('.atlas-slot').forEach(function (sl) {
+      var k = sl.dataset.atlas;
+      if (seen[k]) return;
+      seen[k] = 1;
+      var f = frames[k];
+      if (!f) {
+        f = frames[k] = document.createElement('iframe');
+        f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+        f.setAttribute('allow', 'fullscreen');
+        f.setAttribute('title', '3D muscle model. Drag to rotate it.');
+        layer.appendChild(f);
+      }
+      if (f.dataset.src !== sl.dataset.src) { f.dataset.src = sl.dataset.src; f.src = sl.dataset.src; }
+      var r = sl.getBoundingClientRect();
+      f.style.display = 'block';
+      f.style.left = Math.round(r.left + window.scrollX) + 'px';
+      f.style.top = Math.round(r.top + window.scrollY) + 'px';
+      f.style.width = Math.round(r.width) + 'px';
+      f.style.height = Math.round(r.height) + 'px';
+    });
+    Object.keys(frames).forEach(function (k) { if (!seen[k]) frames[k].style.display = 'none'; });
+  }
+  function queueAtlas() {
+    if (syncSoon) return;
+    syncSoon = requestAnimationFrame(syncAtlas);
+  }
+  (function () {
+    var v = document.getElementById('view');
+    if (v && window.MutationObserver) new MutationObserver(function () { syncAtlas(); queueAtlas(); setTimeout(queueAtlas, 250); setTimeout(queueAtlas, 900); }).observe(v, { childList: true });
+    if (window.ResizeObserver) new ResizeObserver(queueAtlas).observe(document.body);
+    window.addEventListener('resize', queueAtlas);
+    window.addEventListener('orientationchange', queueAtlas);
+    window.addEventListener('load', queueAtlas);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueAtlas);
+    setInterval(function () { if (!document.hidden) queueAtlas(); }, 1000);   /* catches any layout shift the observers miss */
+  })();
 
   /* The web chart: one spoke per muscle, the shape shows where your training goes. */
   function radar(vals, colorOf) {
@@ -409,10 +509,10 @@
         (top.length ? ' Trained most by ' + top.map(function (x) { return x.name; }).join(', ') + '.' : '') + '</p>' +
         '<button type="button" class="link" data-act="g-mus" data-m="' + G.mus + '">Clear</button></div>';
     } else {
-      read = '<p class="mread">Tap a muscle to see its rank and what trains it.</p>';
+      read = '<p class="mread">' + (FLAT ? 'Tap a muscle' : 'Pick a muscle group') + ' to see its rank and what trains it.</p>';
     }
     return '<section class="card gmap"><div class="card-head"><h2>Muscle map</h2>' + seg + '</div>' +
-      bodies(res, G.mode, { sel: G.mus, click: true }) + legend + read + '</section>';
+      (FLAT ? bodies(res, G.mode, { sel: G.mus, click: true }) : viewerHTML(res, G.mode, G.mus)) + legend + read + '</section>';
   }
 
   function radarHTML(res) {
@@ -550,7 +650,7 @@
     var line = b.days
       ? b.days + (b.days === 1 ? ' session' : ' sessions') + ' this week' + (b.min ? ', ' + fmt(b.min) + ' minutes' : '') + (b.sets ? ', ' + b.sets + ' sets' : '') + '. Most trained: ' + top.name.toLowerCase() + '.'
       : 'Nothing logged this week yet. Log a lift or a game and the muscles you used light up.';
-    return '<section class="card gdash"><a class="gd-map" href="#/gym" aria-label="Open the gym page">' + bodies(res, '7', { mini: true }) + '</a>' +
+    return '<section class="card gdash">' + (FLAT ? '<a class="gd-map" href="#/gym" aria-label="Open the gym page">' + bodies(res, '7', { mini: true }) + '</a>' : '<div class="gd-map">' + dashViewerHTML(res) + '</div>') +
       '<div class="gd-txt"><h2>This week at the gym</h2><p class="muted">' + line + '</p>' +
       '<p class="gd-rank"><span class="tk" style="--c:' + tierCss(res.overall.tier) + '">' + res.overall.label + '</span>overall gym rank</p>' +
       '<div class="gd-btns">' + (open() ? '<button type="button" class="btn" data-act="g-quick">' + IC.plus + '<span>Log activity</span></button>' : '') +
@@ -675,6 +775,7 @@
     }
     else if (a === 'g-min-set') { S.gymEdit(key, d, id, function (e) { e.min = Number(t.dataset.v); }); HT.rerender(); }
     else if (a === 'g-mus') { G.mus = G.mus === t.dataset.m ? null : t.dataset.m; HT.rerender(); }
+    else if (a === 'g-spin') { G.spin = !G.spin; HT.rerender(); }
   });
 
   /* Weights, reps and minutes save while you type (0.4 s after the last key), again when
